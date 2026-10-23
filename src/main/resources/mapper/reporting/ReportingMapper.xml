@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- Reporting read model: reads the Candidate and Job tables, never writes. -->
+<mapper namespace="com.ats.reporting.infrastructure.persistence.ReportingMapper">
+
+    <sql id="scope">
+          FROM applications a
+          JOIN jobs j ON j.id = a.job_id
+         WHERE a.is_deleted = FALSE
+           AND j.is_deleted = FALSE
+        <if test="f.jobIds != null">
+           AND a.job_id IN <foreach collection="f.jobIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+        <if test="f.jobId != null">AND a.job_id = #{f.jobId}</if>
+        <if test="f.departmentId != null">AND j.department_id = #{f.departmentId}</if>
+        <if test="f.appliedFrom != null">AND a.applied_at &gt;= #{f.appliedFrom}</if>
+        <if test="f.appliedBefore != null">AND a.applied_at &lt; #{f.appliedBefore}</if>
+    </sql>
+
+    <select id="findApplications" resultType="com.ats.reporting.infrastructure.persistence.ApplicationRow">
+        SELECT a.id AS application_id, a.job_id, a.source, a.utm_source, a.utm_medium, a.utm_campaign, a.status,
+               a.applied_at, a.hm_approved, a.assigned_department_id
+        <include refid="scope"/>
+    </select>
+
+    <select id="findTransitions" resultType="com.ats.reporting.infrastructure.persistence.TransitionRow">
+        SELECT t.application_id, t.to_status, t.moved_at
+          FROM stage_transitions t
+         WHERE t.is_deleted = FALSE
+           AND t.application_id IN (SELECT a.id <include refid="scope"/>)
+    </select>
+</mapper>

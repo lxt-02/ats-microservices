@@ -55,8 +55,10 @@ com.ats
 ├── interview/       # interviews, interview_templates: lịch phỏng vấn vòng 2/3, mẫu Excel, import kết quả
 │                    #                            — công bố: InterviewDirectory, InterviewScheduledEvent,
 │                    #                              InterviewCancelledEvent
-└── notification/    # email_templates, email_logs, actionable_email_tokens: email tự động, mẫu email,
-                     # nhật ký gửi + gửi lại, email có nút duyệt/từ chối cho HM (không module nào phụ thuộc)
+├── notification/    # email_templates, email_logs, actionable_email_tokens: email tự động, mẫu email,
+│                    # nhật ký gửi + gửi lại, email có nút duyệt/từ chối cho HM (không module nào phụ thuộc)
+└── reporting/       # không có bảng riêng: đọc applications, stage_transitions, jobs (read model) để làm
+                     # báo cáo phễu, tỉ lệ chuyển đổi, nguồn UTM, xuất Excel/CSV
 ```
 
 Các bảng ít quan trọng được gộp vào module dùng chúng nhiều nhất thay vì tách module riêng:
@@ -125,6 +127,7 @@ Phân quyền 2 lớp:
 | GET | `/api/v1/auth/linkedin/authorize`, `/api/v1/auth/linkedin/callback` | Công khai (ứng viên) |
 | POST | `/api/v1/auth/me/email-verification` (gửi lại link xác minh) | Candidate |
 | GET | `/api/v1/me/applications` | Candidate (email đã xác minh) |
+| GET | `/api/v1/reports/pipeline`, `/sources?groupBy=SOURCE\|MEDIUM\|CAMPAIGN`, `/export?format=XLSX\|CSV` (lọc `jobId`, `departmentId`, `from`, `to`) | Recruiter/HM (job của mình), Admin |
 | GET | `/api/v1/users?role=HIRING_MANAGER&status=ACTIVE` | Admin, Recruiter |
 
 Luồng job: `DRAFT` → submit → `PENDING_APPROVAL` (nếu cần duyệt) → HM approve → `DRAFT` sẵn sàng publish →
@@ -178,6 +181,17 @@ Bất kỳ bước nào trước OFFERED → REJECTED          NEW / CV_SCREENIN
   Tài khoản cùng email (tạo sẵn, chưa có mật khẩu) được liên kết như với Google.
 - "Đơn của tôi" (`/api/v1/me/applications`): khớp theo email đã xác minh, trạng thái hiển thị cho ứng viên
   (`UNDER_REVIEW`, `INTERVIEWING`, `OFFERED`, `HIRED`, `NOT_SELECTED`...), không lộ vòng nội bộ.
+
+### Báo cáo (UC-03.5, UC-03.6)
+
+- Phễu: số đơn đã đi tới từng bước (Applied → CV Screening → CV Passed → Technical Interview → Technical Passed →
+  HM Interview → Offered → Hired), tính từ lịch sử `stage_transitions` (đơn bị loại vẫn được tính ở các bước đã qua).
+- Tỉ lệ chuyển đổi theo SRS: Application → CV Pass, CV Pass → Technical, Technical → Tech Pass, Tech Pass → HM,
+  HM → Offer, Offer → Hire, tổng thể. Kèm kết quả (đang xử lý / tuyển / loại / từ chối offer / chuyển job), số ngày
+  trung bình tới khi tuyển, phân bổ ứng viên theo team.
+- Nguồn: theo `utm_source` (không có thì theo nguồn khai báo, không có nữa là "Direct"), hoặc theo medium/campaign.
+- Xuất Excel (mỗi phần một sheet) hoặc CSV (UTF-8 có BOM, chặn công thức) để gửi HR Director.
+- Chưa có Cost-per-hire vì hệ thống chưa lưu chi phí tuyển dụng.
 
 ### Email tự động (UC-01.3 – 01.6, 02.14, 02.17, 03.1, 04.4)
 
@@ -234,7 +248,8 @@ mvn test
   thư từ chối, sửa mẫu, log và thử lại khi gửi lỗi (SMTP được thay bằng `RecordingEmailGateway`).
 - `CandidateAccountIntegrationTest`: đăng ký, xác minh email, đơn của tôi, đăng nhập và khoá tài khoản, quên/đặt lại
   mật khẩu, chuyển hướng LinkedIn.
-- Unit test: LinkedIn login, quy tắc mật khẩu/khoá/link 1 lần, Google login, refresh token, JWT, trạng thái Job, lọc HTML, kiểm tra file CV, đọc PDF/DOCX, trích xuất CV,
+- `ReportingIntegrationTest`: phễu, tỉ lệ chuyển đổi, team, nguồn UTM, phạm vi dữ liệu, xuất Excel/CSV.
+- Unit test: chỉ số báo cáo, LinkedIn login, quy tắc mật khẩu/khoá/link 1 lần, Google login, refresh token, JWT, trạng thái Job, lọc HTML, kiểm tra file CV, đọc PDF/DOCX, trích xuất CV,
   máy trạng thái đơn ứng tuyển (`JobApplicationTest`), phỏng vấn, kiểm tra mẫu Interview Notes, đọc Excel.
 
 Chạy test tích hợp trên PostgreSQL thật thay cho H2:
