@@ -88,6 +88,12 @@
             <version>${pdfbox.version}</version>
         </dependency>
 
+        <!-- Automated email (SMTP) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- Interview Notes templates and results (.xlsx), report export -->
         <dependency>
             <groupId>org.apache.poi</groupId>

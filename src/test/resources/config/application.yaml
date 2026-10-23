@@ -7,6 +7,10 @@ spring:
     driver-class-name: org.h2.Driver
 
 ats:
+  notification:
+    enabled: true
+    company-name: TestCorp
+    retry-cron: "-"
   storage:
     cv-directory: target/test-cvs
     interview-directory: target/test-interviews

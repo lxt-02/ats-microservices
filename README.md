@@ -51,9 +51,11 @@ com.ats
 │                    # evaluation_notes: nộp đơn, CV, parse, tìm kiếm, pipeline tuyển dụng (Kanban)
 │                    #                            — công bố: ApplicationDirectory, ApplicationSubmittedEvent,
 │                    #                              ApplicationStatusChangedEvent, CandidateTransferredEvent
-└── interview/       # interviews, interview_templates: lịch phỏng vấn vòng 2/3, mẫu Excel, import kết quả
-                     #                            — công bố: InterviewDirectory, InterviewScheduledEvent,
-                     #                              InterviewCancelledEvent
+├── interview/       # interviews, interview_templates: lịch phỏng vấn vòng 2/3, mẫu Excel, import kết quả
+│                    #                            — công bố: InterviewDirectory, InterviewScheduledEvent,
+│                    #                              InterviewCancelledEvent
+└── notification/    # email_templates, email_logs, actionable_email_tokens: email tự động, mẫu email,
+                     # nhật ký gửi + gửi lại, email có nút duyệt/từ chối cho HM (không module nào phụ thuộc)
 ```
 
 Các bảng ít quan trọng được gộp vào module dùng chúng nhiều nhất thay vì tách module riêng:
@@ -66,7 +68,8 @@ Mỗi module chia 4 tầng: `api` → `application` → `domain` ← `infrastruc
 - `api`: controller, `*Request.toCommand()`, bọc kết quả vào `ApiResponse`.
 - `infrastructure`: `*Record` ↔ aggregate qua `*PersistenceConverter`, `*MyBatisMapper` + XML ở `resources/mapper/<module>/`.
 
-Chiều phụ thuộc giữa module: `interview → candidate → job → user → organization`, `interview → user`,
+Chiều phụ thuộc giữa module: `notification → interview → candidate → job → user → organization`,
+`notification` cũng dùng `candidate`, `job`, `user`, `organization`; `interview → user`,
 `candidate → organization` (team nhận ứng viên), `auth → user`, tất cả → `shared`.
 `job` cần số đơn ứng tuyển nhưng không phụ thuộc `candidate`: nó khai báo interface `JobApplicationCounter`,
 `candidate` cài đặt interface đó.
@@ -112,6 +115,11 @@ Phân quyền 2 lớp:
 | POST | `/api/v1/interviews` (lên lịch 1 hoặc nhiều ứng viên), PUT `/{id}`, POST `/{id}/cancel` | Recruiter của job, Admin |
 | POST | `/api/v1/interviews/{id}/notes` (multipart `file` .xlsx), GET `/{id}/notes/file` | Recruiter của job, Admin (HM tải) |
 | GET/POST/PUT | `/api/v1/interview-templates`, GET `/{id}/file` | Đọc/tải: Recruiter; tạo/sửa: Admin |
+| POST | `/api/v1/notifications/interview-results` `{interviewIds}`, `/decisions` `{applicationIds, decision, message}` | Recruiter của job, Admin |
+| POST | `/api/v1/notifications/hm-profile-share` `{applicationId, message}` | Recruiter của job, Admin |
+| GET/POST | `/api/v1/public/hm-actions/{token}` `{decision: APPROVE\|REJECT, comment}` | HM qua link email (không cần đăng nhập) |
+| GET/PUT | `/api/v1/email-templates`, `/{type}`, POST `/{type}/preview` | Đọc/xem trước: Recruiter; sửa: Admin |
+| GET | `/api/v1/email-logs?applicationId=&type=&status=`, GET `/{id}`, POST `/{id}/retry` | Admin (Recruiter/HM: theo `applicationId`) |
 | GET | `/api/v1/users?role=HIRING_MANAGER&status=ACTIVE` | Admin, Recruiter |
 
 Luồng job: `DRAFT` → submit → `PENDING_APPROVAL` (nếu cần duyệt) → HM approve → `DRAFT` sẵn sàng publish →
@@ -154,6 +162,25 @@ Bất kỳ bước nào trước OFFERED → REJECTED          NEW / CV_SCREENIN
   (duyệt/từ chối) tự đánh dấu buổi phỏng vấn HM là `COMPLETED` (PASS/FAIL).
 - Đơn bị loại hoặc chuyển job → các buổi phỏng vấn còn mở tự huỷ. File lưu ở `ATS_INTERVIEW_DIRECTORY`.
 
+### Email tự động (UC-01.3 – 01.6, 02.14, 02.17, 03.1, 04.4)
+
+| Khi nào | Email |
+|---|---|
+| Nộp đơn | Auto-reply cho ứng viên (gửi nền ngay sau commit) |
+| Đơn chuyển sang `REJECTED` (recruiter, HM hoặc HM qua email) | Thư từ chối (tắt bằng `ATS_AUTO_REJECTION_LETTER=false`) |
+| Lên lịch / đổi lịch phỏng vấn | Thư mời ứng viên; vòng 2: người phỏng vấn kèm CV + mẫu Interview Notes; vòng 3: HM kèm CV |
+| Huỷ phỏng vấn | Người phỏng vấn; ứng viên nếu recruiter huỷ |
+| Recruiter bấm gửi | Kết quả vòng kỹ thuật (Pass/Fail), thư từ chối hàng loạt (bỏ qua ai đã nhận), thông báo tiến triển |
+| Recruiter chia sẻ hồ sơ | Email cho HM có nút Approve / Reject dùng 1 lần, hết hạn sau 48 giờ |
+
+- Admin sửa mẫu (HTML, biến `{{candidateName}}`, `{{jobTitle}}`...). Mỗi lần lưu tăng version; biến không thuộc
+  loại email bị từ chối (`EMAIL_R1`). Mẫu bị tắt thì email loại đó không gửi.
+- Mọi email ghi vào `email_logs` (người nhận, tiêu đề, nội dung, version mẫu, trạng thái, số lần thử) — BRULE-07.
+  Gửi lỗi thì thử lại sau 1, 5, 15 phút rồi `FAILED`; admin xem và bấm gửi lại (BRULE-15). Email chứa link dùng
+  1 lần được lưu với link đã xoá và không tự gửi lại.
+- SMTP: đặt `ATS_MAIL_ENABLED=true` và `SPRING_MAIL_HOST/PORT/USERNAME/PASSWORD` (xem `.env.example`). Chưa có SMTP
+  thì email vẫn được dựng và ghi log với trạng thái `SKIPPED`.
+
 ## Response
 
 ```json
@@ -185,6 +212,8 @@ mvn test
   assignment status, cấu hình cột Kanban và phân quyền.
 - `InterviewIntegrationTest`: mẫu Interview Notes, lên lịch (đơn lẻ và theo lô), đổi lịch, import kết quả hợp lệ/sai
   mẫu, danh sách đã phỏng vấn, vòng HM và liên kết với pipeline.
+- `NotificationIntegrationTest`: auto-reply, thư mời kèm file, kết quả phỏng vấn, email hàng loạt, email có nút cho HM,
+  thư từ chối, sửa mẫu, log và thử lại khi gửi lỗi (SMTP được thay bằng `RecordingEmailGateway`).
 - Unit test: Google login, refresh token, JWT, trạng thái Job, lọc HTML, kiểm tra file CV, đọc PDF/DOCX, trích xuất CV,
   máy trạng thái đơn ứng tuyển (`JobApplicationTest`), phỏng vấn, kiểm tra mẫu Interview Notes, đọc Excel.
 
