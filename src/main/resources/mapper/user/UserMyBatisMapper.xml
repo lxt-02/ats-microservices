@@ -19,20 +19,22 @@
         <result property="updatedBy" column="updated_by"/>
         <result property="deleted" column="is_deleted"/>
         <result property="deletedAt" column="deleted_at"/>
+        <result property="emailVerifiedAt" column="email_verified_at"/>
     </resultMap>
 
     <sql id="columns">
         id, department_id, full_name, email, password_hash, phone, role, auth_provider,
-        external_subject_id, status, created_at, updated_at, created_by, updated_by, is_deleted, deleted_at
+        external_subject_id, status, created_at, updated_at, created_by, updated_by, is_deleted, deleted_at,
+        email_verified_at
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
         INSERT INTO users (department_id, full_name, email, password_hash, phone, role, auth_provider,
                            external_subject_id, status, created_at, updated_at, created_by, updated_by,
-                           is_deleted, deleted_at)
+                           is_deleted, deleted_at, email_verified_at)
         VALUES (#{departmentId}, #{fullName}, #{email}, #{passwordHash}, #{phone}, #{role}, #{authProvider},
                 #{externalSubjectId}, #{status}, #{createdAt}, #{updatedAt}, #{createdBy}, #{updatedBy},
-                #{deleted}, #{deletedAt})
+                #{deleted}, #{deletedAt}, #{emailVerifiedAt})
     </insert>
 
     <update id="update">
@@ -49,7 +51,8 @@
                updated_at          = #{updatedAt},
                updated_by          = #{updatedBy},
                is_deleted          = #{deleted},
-               deleted_at          = #{deletedAt}
+               deleted_at          = #{deletedAt},
+               email_verified_at   = #{emailVerifiedAt}
          WHERE id = #{id}
     </update>
 

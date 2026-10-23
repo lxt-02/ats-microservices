@@ -32,11 +32,13 @@ public class User {
     private String updatedBy;
     private boolean deleted;
     private Instant deletedAt;
+    /** When the user proved they own the email address (null = not verified). */
+    private Instant emailVerifiedAt;
 
     private User(UserId id, Long departmentId, String fullName, Email email, String passwordHash,
                  PhoneNumber phoneNumber, UserRole role, AuthProvider authProvider, String externalSubjectId,
                  UserStatus status, Instant createdAt, Instant updatedAt, String createdBy,
-                 String updatedBy, boolean deleted, Instant deletedAt) {
+                 String updatedBy, boolean deleted, Instant deletedAt, Instant emailVerifiedAt) {
         this.id = id;
         this.departmentId = departmentId;
         this.fullName = requireText(fullName, "Full name is required");
@@ -53,6 +55,7 @@ public class User {
         this.updatedBy = normalizeNullable(updatedBy);
         this.deleted = deleted;
         this.deletedAt = deletedAt;
+        this.emailVerifiedAt = emailVerifiedAt;
         validateAuthenticationIdentity();
     }
 
@@ -60,7 +63,7 @@ public class User {
                               UserRole role, Long departmentId, String createdBy) {
         Instant now = Instant.now();
         return new User(null, departmentId, fullName, email, passwordHash, phoneNumber, role, AuthProvider.LOCAL, null,
-                UserStatus.ACTIVE, now, now, createdBy, createdBy, false, null);
+                UserStatus.ACTIVE, now, now, createdBy, createdBy, false, null, now);
     }
 
     public static User createExternal(String fullName, Email email, PhoneNumber phoneNumber, UserRole role,
@@ -68,16 +71,27 @@ public class User {
                                       String externalSubjectId, String createdBy) {
         Instant now = Instant.now();
         return new User(null, departmentId, fullName, email, null, phoneNumber, role, authProvider,
-                externalSubjectId, UserStatus.ACTIVE, now, now, createdBy, createdBy, false, null);
+                externalSubjectId, UserStatus.ACTIVE, now, now, createdBy, createdBy, false, null, now);
+    }
+
+    /**
+     * UC-01.7 Register Account: a candidate signs up with email and password (already hashed). The email is not
+     * verified until the candidate opens the verification link.
+     */
+    public static User registerCandidate(String fullName, Email email, String passwordHash) {
+        Instant now = Instant.now();
+        return new User(null, null, fullName, email, requireText(passwordHash, "Password is required"),
+                PhoneNumber.of(null), UserRole.CANDIDATE, AuthProvider.LOCAL, null, UserStatus.ACTIVE, now, now,
+                "self-registration", "self-registration", false, null, null);
     }
 
     public static User restore(UserId id, Long departmentId, String fullName, Email email,
                                String passwordHash, PhoneNumber phoneNumber, UserRole role,
                                AuthProvider authProvider, String externalSubjectId, UserStatus status, Instant createdAt,
                                Instant updatedAt, String createdBy, String updatedBy,
-                               boolean deleted, Instant deletedAt) {
+                               boolean deleted, Instant deletedAt, Instant emailVerifiedAt) {
         return new User(id, departmentId, fullName, email, passwordHash, phoneNumber, role, authProvider, externalSubjectId,
-                status, createdAt, updatedAt, createdBy, updatedBy, deleted, deletedAt);
+                status, createdAt, updatedAt, createdBy, updatedBy, deleted, deletedAt, emailVerifiedAt);
     }
 
     public void changeProfile(String fullName, PhoneNumber phoneNumber, Long departmentId, String updatedBy) {
@@ -99,7 +113,30 @@ public class User {
         this.authProvider = Objects.requireNonNull(authProvider, "Auth provider is required");
         this.externalSubjectId = normalizeNullable(externalSubjectId);
         validateAuthenticationIdentity();
+        // The identity provider has verified the email address
+        if (emailVerifiedAt == null) {
+            emailVerifiedAt = Instant.now();
+        }
         markUpdated(updatedBy);
+    }
+
+    /** Password set or reset by the user (hash computed by the Auth module). */
+    public void changePassword(String newPasswordHash, String updatedBy) {
+        ensureNotDeleted();
+        this.passwordHash = requireText(newPasswordHash, "Password is required");
+        markUpdated(updatedBy);
+    }
+
+    public void verifyEmail(String updatedBy) {
+        ensureNotDeleted();
+        if (emailVerifiedAt == null) {
+            emailVerifiedAt = Instant.now();
+            markUpdated(updatedBy);
+        }
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
     }
 
     /**
@@ -237,6 +274,10 @@ public class User {
 
     public boolean isDeleted() {
         return deleted;
+    }
+
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
     }
 
     public Instant getDeletedAt() {

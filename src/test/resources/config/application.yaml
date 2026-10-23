@@ -6,6 +6,12 @@ spring:
     password:
     driver-class-name: org.h2.Driver
 
+linkedin:
+  oauth:
+    client-id: test-linkedin-client
+    client-secret: test-linkedin-secret
+    redirect-uri: http://localhost/api/v1/auth/linkedin/callback
+
 ats:
   notification:
     enabled: true
@@ -17,5 +23,7 @@ ats:
   jobs:
     auto-close-cron: "-"
   security:
+    password:
+      bcrypt-strength: 4
     jwt:
       secret: test-only-jwt-secret-with-at-least-32-characters

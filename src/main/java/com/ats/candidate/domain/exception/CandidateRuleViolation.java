@@ -71,6 +71,12 @@ public final class CandidateRuleViolation {
                 "Only rejected or declined applications can be reopened.", false, Map.of("status", status.name()));
     }
 
+    /** APPLICATION_R9 (NFR-SEC-04): a candidate sees applications only after verifying their email address. */
+    public static RuleViolationException emailNotVerified() {
+        return new RuleViolationException("APPLICATION_R9",
+                "Please verify your email address to see your applications.", false);
+    }
+
     /** APPLICATION_R8: transfer target must be another job that accepts applications. */
     public static RuleViolationException invalidTransferTarget() {
         return new RuleViolationException("APPLICATION_R8",

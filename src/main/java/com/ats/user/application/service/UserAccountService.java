@@ -67,4 +67,36 @@ public class UserAccountService implements UserAccountContract {
         user.linkExternalIdentity(authProvider, subject, actor);
         return UserResponse.from(userRepository.save(user));
     }
+
+    @Override
+    @Transactional
+    public UserResponse registerLocalCandidate(String fullName, String email, String passwordHash) {
+        Email normalizedEmail = Email.of(email);
+        userLoader.ensureEmailAvailable(normalizedEmail);
+        return UserResponse.from(userRepository.save(User.registerCandidate(fullName, normalizedEmail, passwordHash)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<LocalCredentials> findLocalCredentials(String email) {
+        return userRepository.findByEmail(Email.of(email))
+                .filter(user -> user.getPasswordHash() != null)
+                .map(user -> new LocalCredentials(user.getId().value(), user.getPasswordHash()));
+    }
+
+    @Override
+    @Transactional
+    public void changePassword(Long userId, String passwordHash, String actor) {
+        User user = userLoader.load(userId);
+        user.changePassword(passwordHash, actor);
+        userRepository.save(user);
+    }
+
+    @Override
+    @Transactional
+    public void markEmailVerified(Long userId, String actor) {
+        User user = userLoader.load(userId);
+        user.verifyEmail(actor);
+        userRepository.save(user);
+    }
 }

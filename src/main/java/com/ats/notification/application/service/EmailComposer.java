@@ -168,6 +168,20 @@ public class EmailComposer {
                 actor);
     }
 
+    /** UC-01.10 / UC-01.7 account emails: the link opens the Career Site page that calls the Auth API. */
+    public EmailRequest accountLink(EmailType type, String email, String fullName, String rawToken,
+                                    Instant expiresAt) {
+        Map<String, String> vars = new HashMap<>();
+        vars.put("companyName", settings.getCompanyName());
+        vars.put("careerSiteUrl", settings.getCareerSiteUrl());
+        vars.put("candidateName", fullName);
+        String path = type == EmailType.PASSWORD_RESET ? "/reset-password?token=" : "/verify-email?token=";
+        vars.put(type == EmailType.PASSWORD_RESET ? "resetUrl" : "verifyUrl", settings.getCareerSiteUrl() + path
+                + rawToken);
+        vars.put("expiresAt", DATE_TIME.format(expiresAt));
+        return new EmailRequest(type, email, vars, null, null, List.of(), "auth");
+    }
+
     private static Map<String, String> slot(InterviewInfo interview) {
         Map<String, String> vars = new HashMap<>();
         vars.put("roundName", roundName(interview.round()));

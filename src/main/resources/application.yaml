@@ -55,6 +55,13 @@ google:
 
 # SMTP: set SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD and
 # ATS_MAIL_ENABLED=true. Without SMTP, emails are rendered and logged as SKIPPED.
+linkedin:
+  oauth:
+    client-id: ${LINKEDIN_CLIENT_ID:}
+    client-secret: ${LINKEDIN_CLIENT_SECRET:}
+    redirect-uri: ${LINKEDIN_REDIRECT_URI:http://localhost:8080/api/v1/auth/linkedin/callback}
+    allowed-redirect-uris: ${LINKEDIN_ALLOWED_REDIRECT_URIS:}
+
 ats:
   notification:
     enabled: ${ATS_MAIL_ENABLED:false}
@@ -76,7 +83,15 @@ ats:
       - /api/v1/auth/google/
       - /api/v1/auth/refresh
       - /api/v1/auth/logout
+      - /api/v1/auth/linkedin/
+      - /api/v1/auth/register
+      - /api/v1/auth/login
+      - /api/v1/auth/password/
+      - /api/v1/auth/email/verify
       - /api/v1/public/
+    password:
+      # NFR-SEC-02: BCrypt cost factor (min 12)
+      bcrypt-strength: ${ATS_BCRYPT_STRENGTH:12}
     jwt:
       secret: ${ATS_JWT_SECRET:dev-only-change-this-ats-jwt-secret-32-chars-minimum}
       issuer: ${ATS_JWT_ISSUER:ats-auth-service}

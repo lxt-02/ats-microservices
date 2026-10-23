@@ -56,7 +56,8 @@ final class AuthTestFixtures {
             User stored = User.restore(UserId.of(id), user.getDepartmentId(), user.getFullName(), user.getEmail(),
                     user.getPasswordHash(), user.getPhoneNumber(), user.getRole(), user.getAuthProvider(),
                     user.getExternalSubjectId(), user.getStatus(), user.getCreatedAt(), user.getUpdatedAt(),
-                    user.getCreatedBy(), user.getUpdatedBy(), user.isDeleted(), user.getDeletedAt());
+                    user.getCreatedBy(), user.getUpdatedBy(), user.isDeleted(), user.getDeletedAt(),
+                    user.getEmailVerifiedAt());
             users.put(id, stored);
             return stored;
         }

@@ -28,4 +28,5 @@ public class UserRecord {
     private String updatedBy;
     private boolean deleted;
     private Instant deletedAt;
+    private Instant emailVerifiedAt;
 }

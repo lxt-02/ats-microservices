@@ -18,7 +18,8 @@ public record UserResponse(
         Instant createdAt,
         Instant updatedAt,
         String createdBy,
-        String updatedBy
+        String updatedBy,
+        boolean emailVerified
 ) {
 
     public static UserResponse from(User user) {
@@ -35,7 +36,8 @@ public record UserResponse(
                 user.getCreatedAt(),
                 user.getUpdatedAt(),
                 user.getCreatedBy(),
-                user.getUpdatedBy()
+                user.getUpdatedBy(),
+                user.isEmailVerified()
         );
     }
 }

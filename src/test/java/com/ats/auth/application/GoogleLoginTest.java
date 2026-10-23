@@ -9,6 +9,7 @@ import com.ats.auth.application.port.out.GoogleIdentityProvider.GoogleIdentity;
 import com.ats.auth.application.response.GoogleAuthorizationResponse;
 import com.ats.auth.application.response.GoogleLoginResponse;
 import com.ats.auth.application.service.AuthSessionService;
+import com.ats.auth.application.service.ExternalAccountService;
 import com.ats.auth.application.service.GoogleAccountService;
 import com.ats.auth.application.usecase.CompleteGoogleAuthorizationUseCase;
 import com.ats.auth.application.usecase.LoginWithGoogleIdTokenUseCase;
@@ -40,7 +41,8 @@ class GoogleLoginTest {
     private GoogleAccountService accounts(boolean autoRegister) {
         AuthSessionService sessions = new AuthSessionService(new InMemoryRefreshTokenRepository(),
                 new FakeAccessTokenIssuer(), 3600, Clock.systemUTC());
-        return new GoogleAccountService(AuthTestFixtures.userAccounts(users), sessions, autoRegister);
+        return new GoogleAccountService(new ExternalAccountService(AuthTestFixtures.userAccounts(users), sessions,
+                autoRegister));
     }
 
     private CompleteGoogleAuthorizationUseCase callback(boolean autoRegister) {

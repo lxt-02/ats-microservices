@@ -15,6 +15,11 @@ public class AuthSecurityProperties {
             "/api/v1/auth/google/",
             "/api/v1/auth/refresh",
             "/api/v1/auth/logout",
+            "/api/v1/auth/linkedin/",
+            "/api/v1/auth/register",
+            "/api/v1/auth/login",
+            "/api/v1/auth/password/",
+            "/api/v1/auth/email/verify",
             "/api/v1/public/"
     ));
 

@@ -23,7 +23,9 @@ public enum EmailType {
     REJECTION(false, "stageName"),
     PROGRESSION(false, "stageName", "message"),
     HM_PROFILE_SHARE(true, "hiringManagerName", "candidateEmail", "candidatePhone", "candidateSkills",
-            "candidateExperience", "approveUrl", "rejectUrl", "expiresAt", "message");
+            "candidateExperience", "approveUrl", "rejectUrl", "expiresAt", "message"),
+    PASSWORD_RESET(true, "resetUrl", "expiresAt"),
+    EMAIL_VERIFICATION(true, "verifyUrl", "expiresAt");
 
     /** Variables every template may use. */
     public static final List<String> COMMON_VARIABLES = List.of("companyName", "candidateName", "jobTitle",

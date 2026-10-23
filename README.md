@@ -44,7 +44,8 @@ com.ats
 │   └── infrastructure/{time,mybatis,async}
 ├── organization/    # departments                — công bố: DepartmentDirectory
 ├── user/            # users                      — công bố: UserAccountContract, UserResponse
-├── auth/            # refresh_tokens, sso_configurations: Google login, token, SSO, filter JWT
+├── auth/            # refresh_tokens, sso_configurations, auth_tokens, login_lockouts: Google/LinkedIn login,
+│                    # tài khoản ứng viên (email + mật khẩu), token, SSO, filter JWT — công bố: event reset/verify
 ├── job/             # jobs, job_skills, skills: tin tuyển dụng, duyệt, Career Site
 │                    #                            — công bố: JobDirectory, SkillCatalog, JobApplicationCounter (SPI)
 ├── candidate/       # candidates, candidate_skills, cvs, applications, pipeline_stages, stage_transitions,
@@ -120,6 +121,10 @@ Phân quyền 2 lớp:
 | GET/POST | `/api/v1/public/hm-actions/{token}` `{decision: APPROVE\|REJECT, comment}` | HM qua link email (không cần đăng nhập) |
 | GET/PUT | `/api/v1/email-templates`, `/{type}`, POST `/{type}/preview` | Đọc/xem trước: Recruiter; sửa: Admin |
 | GET | `/api/v1/email-logs?applicationId=&type=&status=`, GET `/{id}`, POST `/{id}/retry` | Admin (Recruiter/HM: theo `applicationId`) |
+| POST | `/api/v1/auth/register`, `/login`, `/password/forgot`, `/password/reset`, `/email/verify` | Công khai (ứng viên) |
+| GET | `/api/v1/auth/linkedin/authorize`, `/api/v1/auth/linkedin/callback` | Công khai (ứng viên) |
+| POST | `/api/v1/auth/me/email-verification` (gửi lại link xác minh) | Candidate |
+| GET | `/api/v1/me/applications` | Candidate (email đã xác minh) |
 | GET | `/api/v1/users?role=HIRING_MANAGER&status=ACTIVE` | Admin, Recruiter |
 
 Luồng job: `DRAFT` → submit → `PENDING_APPROVAL` (nếu cần duyệt) → HM approve → `DRAFT` sẵn sàng publish →
@@ -162,6 +167,18 @@ Bất kỳ bước nào trước OFFERED → REJECTED          NEW / CV_SCREENIN
   (duyệt/từ chối) tự đánh dấu buổi phỏng vấn HM là `COMPLETED` (PASS/FAIL).
 - Đơn bị loại hoặc chuyển job → các buổi phỏng vấn còn mở tự huỷ. File lưu ở `ATS_INTERVIEW_DIRECTORY`.
 
+### Tài khoản ứng viên (UC-01.7 – 01.10)
+
+- Đăng ký bằng họ tên, email, mật khẩu (≥ 8 ký tự, có chữ hoa, số, ký tự đặc biệt; BCrypt cost 12) → đăng nhập ngay
+  và nhận email xác minh. Email trùng → 409 "Email already registered".
+- Đăng nhập email/mật khẩu chỉ dành cho ứng viên (nhân viên dùng SSO, NFR-SEC-01). Sai 5 lần liên tiếp → khoá 15 phút.
+- Quên mật khẩu: luôn trả cùng một thông báo; link dùng 1 lần, hết hạn sau 30 phút; đặt lại xong thì mở khoá, đăng
+  xuất mọi phiên cũ và coi như email đã xác minh.
+- LinkedIn (OpenID Connect): cấu hình `LINKEDIN_CLIENT_ID/SECRET/REDIRECT_URI`; email phải được LinkedIn xác minh.
+  Tài khoản cùng email (tạo sẵn, chưa có mật khẩu) được liên kết như với Google.
+- "Đơn của tôi" (`/api/v1/me/applications`): khớp theo email đã xác minh, trạng thái hiển thị cho ứng viên
+  (`UNDER_REVIEW`, `INTERVIEWING`, `OFFERED`, `HIRED`, `NOT_SELECTED`...), không lộ vòng nội bộ.
+
 ### Email tự động (UC-01.3 – 01.6, 02.14, 02.17, 03.1, 04.4)
 
 | Khi nào | Email |
@@ -172,6 +189,7 @@ Bất kỳ bước nào trước OFFERED → REJECTED          NEW / CV_SCREENIN
 | Huỷ phỏng vấn | Người phỏng vấn; ứng viên nếu recruiter huỷ |
 | Recruiter bấm gửi | Kết quả vòng kỹ thuật (Pass/Fail), thư từ chối hàng loạt (bỏ qua ai đã nhận), thông báo tiến triển |
 | Recruiter chia sẻ hồ sơ | Email cho HM có nút Approve / Reject dùng 1 lần, hết hạn sau 48 giờ |
+| Đăng ký / quên mật khẩu | Link xác minh email, link đặt lại mật khẩu |
 
 - Admin sửa mẫu (HTML, biến `{{candidateName}}`, `{{jobTitle}}`...). Mỗi lần lưu tăng version; biến không thuộc
   loại email bị từ chối (`EMAIL_R1`). Mẫu bị tắt thì email loại đó không gửi.
@@ -214,7 +232,9 @@ mvn test
   mẫu, danh sách đã phỏng vấn, vòng HM và liên kết với pipeline.
 - `NotificationIntegrationTest`: auto-reply, thư mời kèm file, kết quả phỏng vấn, email hàng loạt, email có nút cho HM,
   thư từ chối, sửa mẫu, log và thử lại khi gửi lỗi (SMTP được thay bằng `RecordingEmailGateway`).
-- Unit test: Google login, refresh token, JWT, trạng thái Job, lọc HTML, kiểm tra file CV, đọc PDF/DOCX, trích xuất CV,
+- `CandidateAccountIntegrationTest`: đăng ký, xác minh email, đơn của tôi, đăng nhập và khoá tài khoản, quên/đặt lại
+  mật khẩu, chuyển hướng LinkedIn.
+- Unit test: LinkedIn login, quy tắc mật khẩu/khoá/link 1 lần, Google login, refresh token, JWT, trạng thái Job, lọc HTML, kiểm tra file CV, đọc PDF/DOCX, trích xuất CV,
   máy trạng thái đơn ứng tuyển (`JobApplicationTest`), phỏng vấn, kiểm tra mẫu Interview Notes, đọc Excel.
 
 Chạy test tích hợp trên PostgreSQL thật thay cho H2:

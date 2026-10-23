@@ -33,6 +33,7 @@ public final class UserPersistenceConverter {
         record.setUpdatedBy(user.getUpdatedBy());
         record.setDeleted(user.isDeleted());
         record.setDeletedAt(user.getDeletedAt());
+        record.setEmailVerifiedAt(user.getEmailVerifiedAt());
         return record;
     }
 
@@ -53,7 +54,8 @@ public final class UserPersistenceConverter {
                 record.getCreatedBy(),
                 record.getUpdatedBy(),
                 record.isDeleted(),
-                record.getDeletedAt()
+                record.getDeletedAt(),
+                record.getEmailVerifiedAt()
         );
     }
 }
