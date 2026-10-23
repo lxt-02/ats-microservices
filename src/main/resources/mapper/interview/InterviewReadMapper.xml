@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ats.interview.infrastructure.persistence.mapper.InterviewReadMapper">
+
+    <resultMap id="row" type="com.ats.interview.application.port.out.InterviewReadQuery$InterviewRow">
+        <constructor>
+            <arg column="id" javaType="java.lang.Long"/>
+            <arg column="application_id" javaType="java.lang.Long"/>
+            <arg column="job_id" javaType="java.lang.Long"/>
+            <arg column="candidate_id" javaType="java.lang.Long"/>
+            <arg column="interview_round" javaType="java.lang.String"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="scheduled_at" javaType="java.time.Instant"/>
+            <arg column="duration_minutes" javaType="java.lang.Integer"/>
+            <arg column="location" javaType="java.lang.String"/>
+            <arg column="interviewer_name" javaType="java.lang.String"/>
+            <arg column="interviewer_email" javaType="java.lang.String"/>
+            <arg column="interviewer_user_id" javaType="java.lang.Long"/>
+            <arg column="result" javaType="java.lang.String"/>
+            <arg column="score" javaType="java.math.BigDecimal"/>
+            <arg column="comments" javaType="java.lang.String"/>
+            <arg column="effective_date" javaType="java.time.LocalDate"/>
+            <arg column="notes_file_name" javaType="java.lang.String"/>
+            <arg column="notes_imported_at" javaType="java.time.Instant"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="where">
+        WHERE i.is_deleted = FALSE
+        <if test="q.jobIds != null">
+          AND i.job_id IN <foreach collection="q.jobIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+        <if test="q.jobId != null">AND i.job_id = #{q.jobId}</if>
+        <if test="q.applicationId != null">AND i.application_id = #{q.applicationId}</if>
+        <if test="q.round != null">AND i.interview_round = #{q.round}</if>
+        <if test="q.status != null">AND i.status = #{q.status}</if>
+        <if test="q.result != null">AND i.result = #{q.result}</if>
+        <if test="q.from != null">AND COALESCE(i.interview_date, CAST(i.scheduled_at AS DATE)) &gt;= #{q.from}</if>
+        <if test="q.to != null">AND COALESCE(i.interview_date, CAST(i.scheduled_at AS DATE)) &lt;= #{q.to}</if>
+    </sql>
+
+    <select id="search" resultMap="row">
+        SELECT i.id, i.application_id, i.job_id, i.candidate_id, i.interview_round, i.status, i.scheduled_at,
+               i.duration_minutes, i.location, i.interviewer_name, i.interviewer_email, i.interviewer_user_id,
+               i.result, i.score, i.comments,
+               COALESCE(i.interview_date, CAST(i.scheduled_at AS DATE)) AS effective_date,
+               i.notes_file_name, i.notes_imported_at
+          FROM interviews i
+        <include refid="where"/>
+         ORDER BY ${orderBy}, i.id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM interviews i
+        <include refid="where"/>
+    </select>
+</mapper>

@@ -23,6 +23,7 @@ services:
       ATS_ACCESS_TOKEN_TTL_SECONDS: ${ATS_ACCESS_TOKEN_TTL_SECONDS:-900}
       ATS_REFRESH_TOKEN_TTL_SECONDS: ${ATS_REFRESH_TOKEN_TTL_SECONDS:-604800}
       ATS_CV_DIRECTORY: /app/data/cvs
+      ATS_INTERVIEW_DIRECTORY: /app/data/interviews
     volumes:
       - cv-data:/app/data
     depends_on:

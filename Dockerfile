@@ -13,6 +13,7 @@ RUN addgroup -S ats && adduser -S ats -G ats && mkdir -p /app/data/cvs && chown 
 COPY --from=build /workspace/app.jar app.jar
 USER ats
 ENV ATS_CV_DIRECTORY=/app/data/cvs
+ENV ATS_INTERVIEW_DIRECTORY=/app/data/interviews
 VOLUME /app/data
 
 EXPOSE 8080

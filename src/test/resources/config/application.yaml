@@ -9,6 +9,7 @@ spring:
 ats:
   storage:
     cv-directory: target/test-cvs
+    interview-directory: target/test-interviews
   jobs:
     auto-close-cron: "-"
   security:

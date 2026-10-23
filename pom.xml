@@ -23,6 +23,7 @@
         <mybatis-spring-boot.version>4.1.0</mybatis-spring-boot.version>
         <spring-modulith.version>2.0.5</spring-modulith.version>
         <pdfbox.version>3.0.5</pdfbox.version>
+        <poi.version>5.5.1</poi.version>
     </properties>
 
     <dependencyManagement>
@@ -85,6 +86,13 @@
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
             <version>${pdfbox.version}</version>
+        </dependency>
+
+        <!-- Interview Notes templates and results (.xlsx), report export -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version}</version>
         </dependency>
 
         <!-- Operations -->

@@ -47,10 +47,13 @@ com.ats
 ├── auth/            # refresh_tokens, sso_configurations: Google login, token, SSO, filter JWT
 ├── job/             # jobs, job_skills, skills: tin tuyển dụng, duyệt, Career Site
 │                    #                            — công bố: JobDirectory, SkillCatalog, JobApplicationCounter (SPI)
-└── candidate/       # candidates, candidate_skills, cvs, applications, pipeline_stages, stage_transitions,
-                     # evaluation_notes: nộp đơn, CV, parse, tìm kiếm, pipeline tuyển dụng (Kanban)
-                     #                            — công bố: ApplicationSubmittedEvent, ApplicationStatusChangedEvent,
-                     #                              CandidateTransferredEvent
+├── candidate/       # candidates, candidate_skills, cvs, applications, pipeline_stages, stage_transitions,
+│                    # evaluation_notes: nộp đơn, CV, parse, tìm kiếm, pipeline tuyển dụng (Kanban)
+│                    #                            — công bố: ApplicationDirectory, ApplicationSubmittedEvent,
+│                    #                              ApplicationStatusChangedEvent, CandidateTransferredEvent
+└── interview/       # interviews, interview_templates: lịch phỏng vấn vòng 2/3, mẫu Excel, import kết quả
+                     #                            — công bố: InterviewDirectory, InterviewScheduledEvent,
+                     #                              InterviewCancelledEvent
 ```
 
 Các bảng ít quan trọng được gộp vào module dùng chúng nhiều nhất thay vì tách module riêng:
@@ -63,8 +66,8 @@ Mỗi module chia 4 tầng: `api` → `application` → `domain` ← `infrastruc
 - `api`: controller, `*Request.toCommand()`, bọc kết quả vào `ApiResponse`.
 - `infrastructure`: `*Record` ↔ aggregate qua `*PersistenceConverter`, `*MyBatisMapper` + XML ở `resources/mapper/<module>/`.
 
-Chiều phụ thuộc giữa module: `candidate → job → user → organization`, `candidate → organization` (team nhận ứng viên),
-`auth → user`, tất cả → `shared`.
+Chiều phụ thuộc giữa module: `interview → candidate → job → user → organization`, `interview → user`,
+`candidate → organization` (team nhận ứng viên), `auth → user`, tất cả → `shared`.
 `job` cần số đơn ứng tuyển nhưng không phụ thuộc `candidate`: nó khai báo interface `JobApplicationCounter`,
 `candidate` cài đặt interface đó.
 `ModularityTests` (Spring Modulith) fail nếu module nào dùng lớp nội bộ của module khác hoặc tạo vòng phụ thuộc,
@@ -105,6 +108,10 @@ Phân quyền 2 lớp:
 | GET | `/api/v1/applications/assignments?jobId=` (ứng viên đã được HM duyệt và team nhận) | Recruiter, Admin, HM |
 | GET | `/api/v1/pipeline/board?jobId=`, `/api/v1/pipeline/stages` | Recruiter/HM của job, Admin |
 | PUT | `/api/v1/pipeline/stages/{id}` `{name, order, color}` | Admin |
+| GET | `/api/v1/interviews?jobId=&applicationId=&round=&status=&result=&from=&to=&sort=` | Recruiter/HM của job, Admin |
+| POST | `/api/v1/interviews` (lên lịch 1 hoặc nhiều ứng viên), PUT `/{id}`, POST `/{id}/cancel` | Recruiter của job, Admin |
+| POST | `/api/v1/interviews/{id}/notes` (multipart `file` .xlsx), GET `/{id}/notes/file` | Recruiter của job, Admin (HM tải) |
+| GET/POST/PUT | `/api/v1/interview-templates`, GET `/{id}/file` | Đọc/tải: Recruiter; tạo/sửa: Admin |
 | GET | `/api/v1/users?role=HIRING_MANAGER&status=ACTIVE` | Admin, Recruiter |
 
 Luồng job: `DRAFT` → submit → `PENDING_APPROVAL` (nếu cần duyệt) → HM approve → `DRAFT` sẵn sàng publish →
@@ -132,6 +139,20 @@ Bất kỳ bước nào trước OFFERED → REJECTED          NEW / CV_SCREENIN
 - Mọi lần đổi trạng thái được ghi vào `stage_transitions` (ai, lúc nào, từ → đến, ghi chú) và phát
   `ApplicationStatusChangedEvent` sau commit.
 - Trạng thái là cố định theo BRULE-12; Admin chỉ đổi tên, thứ tự, màu cột Kanban (`pipeline_stages`).
+
+### Phỏng vấn (UC-02.11 – 02.15, UC-04.6)
+
+- Admin upload mẫu Interview Notes (.xlsx, ≤ 5 MB). Mẫu phải có đủ nhãn: `Interviewer Name`, `Interview Date`,
+  `Result`, `Evaluation Score`, `Comments` (nhãn tiếng Việt và ghi chú trong ngoặc như `Result (Pass/Fail):` đều
+  được nhận). Giá trị nằm ở ô bên phải nhãn hoặc ô ngay dưới (dạng bảng). Nhãn `Application ID` là tuỳ chọn; nếu
+  có thì phải khớp đơn ứng tuyển.
+- Lên lịch vòng kỹ thuật (1 hoặc nhiều ứng viên): đơn phải ở `CV_PASSED` → tự chuyển `TECHNICAL_INTERVIEW`.
+  Người phỏng vấn không có tài khoản (BRULE-02), chỉ cần tên và email; mẫu Excel mặc định là mẫu active mới nhất.
+- Import file kết quả (BRULE-03): sai mẫu → 400 `INTERVIEW_R5` kèm danh sách lỗi từng trường; đúng → interview
+  `COMPLETED` với Pass/Fail, điểm 1–10, nhận xét. Recruiter tự quyết định kéo thẻ sang `TECH_PASSED` / `REJECTED`.
+- Lên lịch vòng HM: đơn phải ở `TECH_PASSED` → tự chuyển `HM_INTERVIEW`; mặc định là HM của job. Quyết định của HM
+  (duyệt/từ chối) tự đánh dấu buổi phỏng vấn HM là `COMPLETED` (PASS/FAIL).
+- Đơn bị loại hoặc chuyển job → các buổi phỏng vấn còn mở tự huỷ. File lưu ở `ATS_INTERVIEW_DIRECTORY`.
 
 ## Response
 
@@ -162,8 +183,10 @@ mvn test
   import CV hàng loạt, phân quyền và cách ly dữ liệu giữa recruiter.
 - `PipelineIntegrationTest`: board Kanban, chuyển trạng thái, ghi chú, transfer, quyết định HM, offer, reopen,
   assignment status, cấu hình cột Kanban và phân quyền.
+- `InterviewIntegrationTest`: mẫu Interview Notes, lên lịch (đơn lẻ và theo lô), đổi lịch, import kết quả hợp lệ/sai
+  mẫu, danh sách đã phỏng vấn, vòng HM và liên kết với pipeline.
 - Unit test: Google login, refresh token, JWT, trạng thái Job, lọc HTML, kiểm tra file CV, đọc PDF/DOCX, trích xuất CV,
-  máy trạng thái đơn ứng tuyển (`JobApplicationTest`).
+  máy trạng thái đơn ứng tuyển (`JobApplicationTest`), phỏng vấn, kiểm tra mẫu Interview Notes, đọc Excel.
 
 Chạy test tích hợp trên PostgreSQL thật thay cho H2:
 
