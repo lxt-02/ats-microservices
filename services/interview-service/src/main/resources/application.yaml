@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: interview-service
+  config:
+    import: classpath:ats-common.yaml
+  datasource:
+    url: ${ATS_DATASOURCE_URL:jdbc:postgresql://localhost:5432/ats_interview}
+  servlet:
+    multipart:
+      # hard cap for uploaded Interview Notes / template files
+      max-file-size: 10MB
+      max-request-size: 100MB
+
+server:
+  port: ${SERVER_PORT:8084}
+
+ats:
+  storage:
+    interview-directory: ${ATS_INTERVIEW_DIRECTORY:data/interviews}

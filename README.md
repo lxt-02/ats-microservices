@@ -1,90 +1,86 @@
 # Applicant Tracking System
 
-Một ứng dụng Spring Boot duy nhất (modular monolith) theo kiến trúc DDD phân tầng.
-Thay cho bộ cũ gồm `eureka-service` + `api-gateway` + `user-service`: giờ chỉ còn **1 jar + 1 PostgreSQL**.
+Đang chuyển từ modular monolith sang **microservice**. Nhánh này mới là **bộ khung**: code của từng module đã
+được chuyển vào service riêng, mỗi service có database riêng, nhưng **phần giao tiếp giữa các service chưa có**
+(xem [TODO](#todo-phần-giao-tiếp-giữa-các-service)). Hiện chỉ `identity-service` tự chạy được; các service khác
+khởi động sẽ báo thiếu bean (`DepartmentDirectory`, `JobDirectory`...) cho tới khi có HTTP client.
 
-Stack: Java 21, Spring Boot 4.1, MyBatis, Flyway, Spring Modulith, PostgreSQL.
+Stack: Java 21, Spring Boot 4.1, MyBatis, Flyway, PostgreSQL.
+
+## Cấu trúc
+
+```
+applicant-tracking-system/
+├── pom.xml                    # parent (packaging pom), khai báo các module
+├── libs/
+│   ├── ats-common/            # com.ats.shared: exception, ApiResponse, GlobalExceptionHandler, CurrentUser,
+│   │                          # @RequiresRole, MyBatis type handler, clock, async; ats-common.yaml (cấu hình chung)
+│   └── ats-contracts/         # thứ các service công bố cho nhau: interface contract + DTO + event
+│                              #   JobDirectory, SkillCatalog (job) · ApplicationDirectory (candidate)
+│                              #   InterviewDirectory (interview) · DepartmentDirectory, UserAccountContract (identity)
+│                              #   ApplicationSubmitted/StatusChanged/CandidateTransferred, InterviewScheduled/Cancelled,
+│                              #   PasswordResetRequested, EmailVerificationRequested
+├── services/
+│   ├── identity-service/      # :8081  auth + user + organization   DB ats_identity
+│   ├── job-service/           # :8082  job, skill, Career Site        DB ats_job
+│   ├── candidate-service/     # :8083  candidate, CV, pipeline, báo cáo (reporting gộp vào đây)  DB ats_candidate
+│   ├── interview-service/     # :8084  interview, mẫu Interview Notes DB ats_interview
+│   └── notification-service/  # :8085  email, mẫu email, email log   DB ats_notification
+├── tests/system-tests/        # các test luồng xuyên service cũ (chưa chạy được, xem TODO)
+└── infras/                    # postgres (tạo 5 database), prometheus, grafana
+```
+
+Mỗi service vẫn chia 4 tầng `api → application → domain ← infrastructure`, package giữ nguyên như monolith
+(`com.ats.job...`), mỗi service có `XxxServiceApplication` ở package `com.ats`.
+
+### Dữ liệu
+
+- Database-per-service: migration Flyway nằm trong service sở hữu bảng (`services/*/src/main/resources/db/migration`).
+- Đã bỏ khoá ngoại trỏ sang bảng của service khác (`applications.job_id`, `interviews.application_id`,
+  `email_logs.application_id`, các cột `*_user_id`, `department_id`...). Cột id vẫn giữ, chỉ không còn FK.
+- Báo cáo trước đây `JOIN jobs`; giờ `MyBatisReportingReadQuery` lấy job qua `JobDirectory` rồi lọc theo phòng ban.
+- `JobApplicationCounter` (job cần đếm số đơn) nằm ở `job-service` (`application/port/out`), cần cài đặt bằng lời
+  gọi sang candidate-service.
 
 ## Chạy
 
 ```powershell
-# Ứng dụng + PostgreSQL
+# build + test toàn bộ
+mvn clean install
+
+# PostgreSQL (tự tạo 5 database) + các service
 docker compose up --build
 
-# Kèm Prometheus + Grafana
-docker compose --profile monitoring up --build
-```
-
-Sao chép `.env.example` thành `.env` để điền Google OAuth và `ATS_JWT_SECRET`.
-
-Chạy từ IDE / Maven (cần PostgreSQL ở `localhost:5432`, DB `ats`, user/pass `ats`/`ats`):
-
-```powershell
+# chạy 1 service từ IDE / Maven (cần PostgreSQL ở localhost:5432)
 docker compose up -d db
-mvn spring-boot:run -Dspring-boot.run.profiles=local
+mvn -pl services/identity-service spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-| URL | |
-|---|---|
-| http://localhost:8080/api/v1/... | API |
-| http://localhost:8080/actuator/health | Health |
-| http://localhost:9090 | Prometheus (profile `monitoring`) |
-| http://localhost:3000 | Grafana `admin`/`admin` (profile `monitoring`) |
+## TODO: phần giao tiếp giữa các service
 
-## Module (bounded context)
-
-```
-com.ats
-├── AtsApplication.java
-├── shared/          # kỹ thuật dùng chung, không chứa nghiệp vụ (OPEN module)
-│   ├── exception/   # ApplicationException, RuleViolationException, ResourceNotFoundException, ConflictException...
-│   ├── web/         # ApiResponse, FieldErrorDetail, GlobalExceptionHandler, CurrentUserArgumentResolver
-│   ├── security/    # CurrentUser, @RequiresRole, Roles, SecureTokens, HtmlSanitizer
-│   ├── validation/  # @AllowedSortKeys
-│   └── infrastructure/{time,mybatis,async}
-├── organization/    # departments                — công bố: DepartmentDirectory
-├── user/            # users                      — công bố: UserAccountContract, UserResponse
-├── auth/            # refresh_tokens, sso_configurations, auth_tokens, login_lockouts: Google/LinkedIn login,
-│                    # tài khoản ứng viên (email + mật khẩu), token, SSO, filter JWT — công bố: event reset/verify
-├── job/             # jobs, job_skills, skills: tin tuyển dụng, duyệt, Career Site
-│                    #                            — công bố: JobDirectory, SkillCatalog, JobApplicationCounter (SPI)
-├── candidate/       # candidates, candidate_skills, cvs, applications, pipeline_stages, stage_transitions,
-│                    # evaluation_notes: nộp đơn, CV, parse, tìm kiếm, pipeline tuyển dụng (Kanban)
-│                    #                            — công bố: ApplicationDirectory, ApplicationSubmittedEvent,
-│                    #                              ApplicationStatusChangedEvent, CandidateTransferredEvent
-├── interview/       # interviews, interview_templates: lịch phỏng vấn vòng 2/3, mẫu Excel, import kết quả
-│                    #                            — công bố: InterviewDirectory, InterviewScheduledEvent,
-│                    #                              InterviewCancelledEvent
-├── notification/    # email_templates, email_logs, actionable_email_tokens: email tự động, mẫu email,
-│                    # nhật ký gửi + gửi lại, email có nút duyệt/từ chối cho HM (không module nào phụ thuộc)
-└── reporting/       # không có bảng riêng: đọc applications, stage_transitions, jobs (read model) để làm
-                     # báo cáo phễu, tỉ lệ chuyển đổi, nguồn UTM, xuất Excel/CSV
-```
-
-Các bảng ít quan trọng được gộp vào module dùng chúng nhiều nhất thay vì tách module riêng:
-`skills` nằm trong `job`; `cvs`, `candidate_skills`, `applications` nằm trong `candidate`.
-
-Mỗi module chia 4 tầng: `api` → `application` → `domain` ← `infrastructure`.
-
-- `domain`: Java thuần (aggregate, value object, enum, `<Entity>RuleViolation`, interface repository).
-- `application`: mỗi use case một class với `execute(...)`, `@Transactional` đặt ở đây; `contract/` là phần module khác được gọi.
-- `api`: controller, `*Request.toCommand()`, bọc kết quả vào `ApiResponse`.
-- `infrastructure`: `*Record` ↔ aggregate qua `*PersistenceConverter`, `*MyBatisMapper` + XML ở `resources/mapper/<module>/`.
-
-Chiều phụ thuộc giữa module: `notification → interview → candidate → job → user → organization`,
-`notification` cũng dùng `candidate`, `job`, `user`, `organization`; `interview → user`,
-`candidate → organization` (team nhận ứng viên), `auth → user`, tất cả → `shared`.
-`job` cần số đơn ứng tuyển nhưng không phụ thuộc `candidate`: nó khai báo interface `JobApplicationCounter`,
-`candidate` cài đặt interface đó.
-`ModularityTests` (Spring Modulith) fail nếu module nào dùng lớp nội bộ của module khác hoặc tạo vòng phụ thuộc,
-và sinh sơ đồ PlantUML vào `target/spring-modulith-docs/`.
+1. **Gọi đồng bộ (REST nội bộ)**: với mỗi contract trong `ats-contracts`, service sở hữu mở API nội bộ
+   (ví dụ `GET /internal/jobs/{id}`), service dùng nó có một class cài đặt interface bằng `RestClient`
+   và khai báo `@Bean`. Cần: `DepartmentDirectory`, `UserAccountContract.findById` (identity),
+   `JobDirectory`, `SkillCatalog` (job), `ApplicationDirectory` (candidate), `InterviewDirectory` (interview),
+   `JobApplicationCounter` (job gọi candidate). Nhớ đổi lỗi HTTP (404, 403, 409) về lại exception tương ứng.
+   Trên Boot 4 cần thêm `spring-boot-starter-restclient` để có `RestClient.Builder`.
+2. **Xác thực ở từng service**: `JwtAuthenticationFilter` và `JwtTokenService` đang chỉ ở identity-service. Các
+   service khác cần kiểm tra token (đưa phần verify vào `ats-common`) để có `CurrentUser`.
+3. **Kafka**: các event trong `ats-contracts` đang chỉ là Spring event nội bộ. Cần publish lên Kafka (identity,
+   candidate, interview) và consume ở interview (`PipelineSyncListener`) và notification (các listener gửi mail).
+   Cân nhắc outbox để không mất event khi transaction commit nhưng gửi Kafka lỗi, và chống xử lý trùng.
+4. **API gateway** (`services/api-gateway`, Spring Cloud Gateway) ở cổng 8080, route `/api/v1/...` tới từng service.
+   Lưu ý: Spring Cloud 2026.0.x đòi Spring Boot 4.2; với Boot 4.1 dùng Spring Cloud 2025.1.x hoặc nâng Boot.
+   `/api/v1/public/jobs/{id}/applications` thuộc candidate-service, còn lại của `/api/v1/public/jobs` thuộc job-service.
+5. **docker-compose**: thêm Kafka và gateway; khi có gateway thì bỏ `ports` của từng service.
+6. **Test xuyên service** (`tests/system-tests`): viết lại để chạy qua gateway trên stack thật; email và huỷ
+   phỏng vấn giờ xảy ra bất đồng bộ nên cần chờ/poll.
 
 ## Xác thực
 
-Không còn API Gateway. `auth.infrastructure.security.JwtAuthenticationFilter` kiểm tra
-`Authorization: Bearer <ATS access token>` cho mọi `/api/**`, trừ `ats.security.public-paths`
-(`/api/v1/auth/google/`, `/api/v1/auth/refresh`, `/api/v1/auth/logout`, `/api/v1/public/`). Token hợp lệ thành
-`CurrentUser`; controller nhận `CurrentUser` làm tham số. Header `X-User-Id` / `X-User-Roles` từ client bị bỏ qua.
+`identity-service` phát access token (JWT HS256, `ATS_JWT_SECRET`) và refresh token.
+`auth.infrastructure.security.JwtAuthenticationFilter` kiểm tra `Authorization: Bearer <token>` cho mọi `/api/**`
+trừ `ats.security.public-paths`. Token hợp lệ thành `CurrentUser`; controller nhận `CurrentUser` làm tham số.
 
 Phân quyền 2 lớp:
 - Theo màn hình: `@RequiresRole` trên controller (theo bảng Screen Authorization của SRS) → 403.
@@ -236,8 +232,11 @@ Bất kỳ bước nào trước OFFERED → REJECTED          NEW / CV_SCREENIN
 mvn test
 ```
 
-- `ModularityTests`: kiểm tra ranh giới module.
-- `ApiIntegrationTest`: toàn bộ app qua HTTP (filter, controller, MyBatis, Flyway) trên H2 chế độ PostgreSQL.
+Mỗi service có unit test của mình và chạy trên H2 chế độ PostgreSQL.
+- `identity-service`: `ApiIntegrationTest` (filter, controller, MyBatis, Flyway qua HTTP), `IdentityServiceContextTest`.
+
+Các test dưới đây nằm ở `tests/system-tests` (profile `system-tests`), chưa chạy được cho tới khi các service gọi
+được nhau (xem TODO):
 - `JobCandidateFlowIntegrationTest`: tạo job → duyệt → publish → Career Site → nộp đơn kèm CV → parse → tìm kiếm,
   import CV hàng loạt, phân quyền và cách ly dữ liệu giữa recruiter.
 - `PipelineIntegrationTest`: board Kanban, chuyển trạng thái, ghi chú, transfer, quyết định HM, offer, reopen,

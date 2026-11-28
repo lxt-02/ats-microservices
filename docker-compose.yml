@@ -1,32 +1,121 @@
-# Default: the application + PostgreSQL.
+# Microservices skeleton: 5 services and one PostgreSQL with a database per service.
 #   docker compose up --build
 # With Prometheus and Grafana:
 #   docker compose --profile monitoring up --build
+#
+# Each service listens on 8080 in its container and is published on its own port (8081-8085) until the
+# API gateway exists. TODO (see the guide): add the api-gateway (published on 8080) and Kafka.
+# Memory: every Java service is capped at 400 MB (JAVA_OPTS in the Dockerfile uses 70% of it).
+
+x-service: &service
+  build:
+    context: .
+  restart: unless-stopped
+  mem_limit: 400m
+  depends_on:
+    db:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health/readiness"]
+    interval: 10s
+    timeout: 3s
+    start_period: 60s
+    retries: 12
+
+x-common-env: &common-env
+  ATS_DATASOURCE_USERNAME: ats
+  ATS_DATASOURCE_PASSWORD: ${ATS_DB_PASSWORD:-ats}
+  ATS_JWT_SECRET: ${ATS_JWT_SECRET:-dev-only-change-this-ats-jwt-secret-32-chars-minimum}
+  ATS_JWT_ISSUER: ${ATS_JWT_ISSUER:-ats-auth-service}
+  ATS_ACCESS_TOKEN_TTL_SECONDS: ${ATS_ACCESS_TOKEN_TTL_SECONDS:-900}
+  ATS_REFRESH_TOKEN_TTL_SECONDS: ${ATS_REFRESH_TOKEN_TTL_SECONDS:-604800}
+  ATS_IDENTITY_URL: http://identity-service:8080
+  ATS_JOB_URL: http://job-service:8080
+  ATS_CANDIDATE_URL: http://candidate-service:8080
+  ATS_INTERVIEW_URL: http://interview-service:8080
+  ATS_NOTIFICATION_URL: http://notification-service:8080
+  SERVER_PORT: 8080
+
 services:
-  app:
-    build: .
-    image: ats-app:local
+  identity-service:
+    <<: *service
+    build:
+      context: .
+      args:
+        SERVICE: identity-service
+    image: ats-identity-service:local
     ports:
-      - "8080:8080"
+      - "8081:8080"
     environment:
-      ATS_DATASOURCE_URL: jdbc:postgresql://db:5432/ats
-      ATS_DATASOURCE_USERNAME: ats
-      ATS_DATASOURCE_PASSWORD: ${ATS_DB_PASSWORD:-ats}
+      <<: *common-env
+      ATS_DATASOURCE_URL: jdbc:postgresql://db:5432/ats_identity
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8080/api/v1/auth/google/callback}
       GOOGLE_SCOPES: ${GOOGLE_SCOPES:-openid,profile,email}
       GOOGLE_ALLOWED_REDIRECT_URIS: ${GOOGLE_ALLOWED_REDIRECT_URIS:-}
       GOOGLE_AUTO_REGISTER_CANDIDATES: ${GOOGLE_AUTO_REGISTER_CANDIDATES:-true}
-      ATS_JWT_SECRET: ${ATS_JWT_SECRET:-dev-only-change-this-ats-jwt-secret-32-chars-minimum}
-      ATS_JWT_ISSUER: ${ATS_JWT_ISSUER:-ats-auth-service}
-      ATS_ACCESS_TOKEN_TTL_SECONDS: ${ATS_ACCESS_TOKEN_TTL_SECONDS:-900}
-      ATS_REFRESH_TOKEN_TTL_SECONDS: ${ATS_REFRESH_TOKEN_TTL_SECONDS:-604800}
-      ATS_CV_DIRECTORY: /app/data/cvs
-      ATS_INTERVIEW_DIRECTORY: /app/data/interviews
       LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
       LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
       LINKEDIN_REDIRECT_URI: ${LINKEDIN_REDIRECT_URI:-http://localhost:8080/api/v1/auth/linkedin/callback}
+
+  job-service:
+    <<: *service
+    build:
+      context: .
+      args:
+        SERVICE: job-service
+    image: ats-job-service:local
+    ports:
+      - "8082:8080"
+    environment:
+      <<: *common-env
+      ATS_DATASOURCE_URL: jdbc:postgresql://db:5432/ats_job
+
+  candidate-service:
+    <<: *service
+    build:
+      context: .
+      args:
+        SERVICE: candidate-service
+    image: ats-candidate-service:local
+    ports:
+      - "8083:8080"
+    environment:
+      <<: *common-env
+      ATS_DATASOURCE_URL: jdbc:postgresql://db:5432/ats_candidate
+      ATS_CV_DIRECTORY: /app/data/cvs
+    volumes:
+      - cv-data:/app/data
+
+  interview-service:
+    <<: *service
+    build:
+      context: .
+      args:
+        SERVICE: interview-service
+    image: ats-interview-service:local
+    ports:
+      - "8084:8080"
+    environment:
+      <<: *common-env
+      ATS_DATASOURCE_URL: jdbc:postgresql://db:5432/ats_interview
+      ATS_INTERVIEW_DIRECTORY: /app/data/interviews
+    volumes:
+      - interview-data:/app/data
+
+  notification-service:
+    <<: *service
+    build:
+      context: .
+      args:
+        SERVICE: notification-service
+    image: ats-notification-service:local
+    ports:
+      - "8085:8080"
+    environment:
+      <<: *common-env
+      ATS_DATASOURCE_URL: jdbc:postgresql://db:5432/ats_notification
       ATS_MAIL_ENABLED: ${ATS_MAIL_ENABLED:-false}
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
@@ -38,20 +127,11 @@ services:
       ATS_MAIL_FROM: ${ATS_MAIL_FROM:-careers@ats.local}
       ATS_CAREER_SITE_URL: ${ATS_CAREER_SITE_URL:-http://localhost:3000}
       ATS_PORTAL_URL: ${ATS_PORTAL_URL:-http://localhost:3000}
-    volumes:
-      - cv-data:/app/data
-    depends_on:
-      db:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health/readiness"]
-      interval: 10s
-      timeout: 3s
-      retries: 12
 
   db:
     image: postgres:17-alpine
     container_name: ats-db
+    mem_limit: 256m
     ports:
       - "5432:5432"
     environment:
@@ -60,6 +140,7 @@ services:
       POSTGRES_PASSWORD: ${ATS_DB_PASSWORD:-ats}
     volumes:
       - db-data:/var/lib/postgresql/data
+      - ./infras/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ats -d ats"]
       interval: 10s
@@ -75,7 +156,7 @@ services:
     volumes:
       - ./infras/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:
-      app:
+      identity-service:
         condition: service_healthy
 
   grafana:
@@ -98,4 +179,5 @@ services:
 volumes:
   db-data:
   cv-data:
+  interview-data:
   grafana-data:
