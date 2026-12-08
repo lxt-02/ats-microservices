@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: notification-service
+  config:
+    import: classpath:ats-common.yaml
+  datasource:
+    url: ${ATS_DATASOURCE_URL:jdbc:postgresql://localhost:5432/ats_notification}
+
+server:
+  port: ${SERVER_PORT:8083}
+
+# SMTP: set SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD and
+# ATS_MAIL_ENABLED=true. Without SMTP, emails are rendered and logged as SKIPPED.
+ats:
+  notification:
+    enabled: ${ATS_MAIL_ENABLED:false}
+    company-name: ${ATS_COMPANY_NAME:ATS}
+    from-address: ${ATS_MAIL_FROM:careers@ats.local}
+    from-name: ${ATS_MAIL_FROM_NAME:}
+    career-site-url: ${ATS_CAREER_SITE_URL:http://localhost:3000}
+    portal-url: ${ATS_PORTAL_URL:http://localhost:3000}
+    auto-rejection-letter: ${ATS_AUTO_REJECTION_LETTER:true}
+    action-link-ttl: ${ATS_ACTION_LINK_TTL:PT48H}
+    # BRULE-15 retries (1, 5, 15 minutes) are picked up by this job
+    retry-cron: ${ATS_MAIL_RETRY_CRON:0 * * * * *}

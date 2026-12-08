@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: core-service
+  config:
+    import: classpath:ats-common.yaml
+  datasource:
+    url: ${ATS_DATASOURCE_URL:jdbc:postgresql://localhost:5432/ats_core}
+  servlet:
+    multipart:
+      # CVs (5 MB) and Interview Notes files are limited by the application (clear error per file); this is the hard cap
+      max-file-size: 10MB
+      max-request-size: 100MB
+
+server:
+  port: ${SERVER_PORT:8082}
+
+ats:
+  storage:
+    cv-directory: ${ATS_CV_DIRECTORY:data/cvs}
+    interview-directory: ${ATS_INTERVIEW_DIRECTORY:data/interviews}
