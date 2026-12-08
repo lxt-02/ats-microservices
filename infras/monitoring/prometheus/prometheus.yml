@@ -8,7 +8,5 @@ scrape_configs:
     static_configs:
       - targets:
           - identity-service:8080
-          - job-service:8080
-          - candidate-service:8080
-          - interview-service:8080
+          - core-service:8080
           - notification-service:8080

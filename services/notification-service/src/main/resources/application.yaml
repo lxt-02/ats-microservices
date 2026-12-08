@@ -7,7 +7,7 @@ spring:
     url: ${ATS_DATASOURCE_URL:jdbc:postgresql://localhost:5432/ats_notification}
 
 server:
-  port: ${SERVER_PORT:8085}
+  port: ${SERVER_PORT:8083}
 
 # SMTP: set SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD and
 # ATS_MAIL_ENABLED=true. Without SMTP, emails are rendered and logged as SKIPPED.

@@ -16,15 +16,13 @@
     <version>0.0.1-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>applicant-tracking-system</name>
-    <description>Applicant Tracking System - microservices (5 services, database per service)</description>
+    <description>Applicant Tracking System - 3 services (identity, core, notification), database per service</description>
 
     <modules>
         <module>libs/ats-common</module>
         <module>libs/ats-contracts</module>
         <module>services/identity-service</module>
-        <module>services/job-service</module>
-        <module>services/candidate-service</module>
-        <module>services/interview-service</module>
+        <module>services/core-service</module>
         <module>services/notification-service</module>
     </modules>
 

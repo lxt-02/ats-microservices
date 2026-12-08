@@ -1,9 +1,13 @@
 # Applicant Tracking System
 
-Đang chuyển từ modular monolith sang **microservice**. Nhánh này mới là **bộ khung**: code của từng module đã
-được chuyển vào service riêng, mỗi service có database riêng, nhưng **phần giao tiếp giữa các service chưa có**
-(xem [TODO](#todo-phần-giao-tiếp-giữa-các-service)). Hiện chỉ `identity-service` tự chạy được; các service khác
-khởi động sẽ báo thiếu bean (`DepartmentDirectory`, `JobDirectory`...) cho tới khi có HTTP client.
+Kiến trúc **3 service**, mỗi service một database. Phần nghiệp vụ tuyển dụng (job, candidate, interview, reporting)
+nằm chung trong `core-service`, tổ chức theo kiểu **DDD modular monolith**: mỗi module giữ riêng 4 tầng và chỉ gọi
+module khác qua interface trong `ats-contracts` (gọi trong cùng tiến trình). Khi cần scale, tách một module ra
+service riêng bằng cách thay bean cài đặt interface đó bằng HTTP client; code nghiệp vụ không phải sửa.
+
+**Phần giao tiếp giữa các service chưa có** (xem [TODO](#todo-phần-giao-tiếp-giữa-các-service)). Hiện chỉ
+`identity-service` tự chạy được; `core-service` và `notification-service` khởi động sẽ báo thiếu bean
+(`DepartmentDirectory`, `UserAccountContract`...) cho tới khi có HTTP client gọi sang identity.
 
 Stack: Java 21, Spring Boot 4.1, MyBatis, Flyway, PostgreSQL.
 
@@ -22,12 +26,12 @@ applicant-tracking-system/
 │                              #   PasswordResetRequested, EmailVerificationRequested
 ├── services/
 │   ├── identity-service/      # :8081  auth + user + organization   DB ats_identity
-│   ├── job-service/           # :8082  job, skill, Career Site        DB ats_job
-│   ├── candidate-service/     # :8083  candidate, CV, pipeline, báo cáo (reporting gộp vào đây)  DB ats_candidate
-│   ├── interview-service/     # :8084  interview, mẫu Interview Notes DB ats_interview
-│   └── notification-service/  # :8085  email, mẫu email, email log   DB ats_notification
+│   ├── core-service/          # :8082  modular monolith, DB ats_core, gồm các module:
+│   │                          #   job (job, skill, Career Site) · candidate (candidate, CV, pipeline)
+│   │                          #   interview (interview, mẫu Interview Notes) · reporting (báo cáo)
+│   └── notification-service/  # :8083  email, mẫu email, email log   DB ats_notification
 ├── tests/system-tests/        # các test luồng xuyên service cũ (chưa chạy được, xem TODO)
-└── infras/                    # postgres (tạo 5 database), prometheus, grafana
+└── infras/                    # postgres (tạo 3 database), prometheus, grafana
 ```
 
 Mỗi service vẫn chia 4 tầng `api → application → domain ← infrastructure`, package giữ nguyên như monolith
@@ -36,11 +40,12 @@ Mỗi service vẫn chia 4 tầng `api → application → domain ← infrastruc
 ### Dữ liệu
 
 - Database-per-service: migration Flyway nằm trong service sở hữu bảng (`services/*/src/main/resources/db/migration`).
+- Trong `core-service` các module dùng chung database `ats_core` nhưng vẫn không có khoá ngoại giữa bảng của các
+  module, để sau này tách module ra service riêng không phải sửa schema.
 - Đã bỏ khoá ngoại trỏ sang bảng của service khác (`applications.job_id`, `interviews.application_id`,
   `email_logs.application_id`, các cột `*_user_id`, `department_id`...). Cột id vẫn giữ, chỉ không còn FK.
 - Báo cáo trước đây `JOIN jobs`; giờ `MyBatisReportingReadQuery` lấy job qua `JobDirectory` rồi lọc theo phòng ban.
-- `JobApplicationCounter` (job cần đếm số đơn) nằm ở `job-service` (`application/port/out`), cần cài đặt bằng lời
-  gọi sang candidate-service.
+- `JobApplicationCounter` (job cần đếm số đơn) do module candidate cài đặt (`JobApplicationCounterService`).
 
 ## Chạy
 
@@ -48,7 +53,7 @@ Mỗi service vẫn chia 4 tầng `api → application → domain ← infrastruc
 # build + test toàn bộ
 mvn clean install
 
-# PostgreSQL (tự tạo 5 database) + các service
+# PostgreSQL (tự tạo 3 database) + các service
 docker compose up --build
 
 # chạy 1 service từ IDE / Maven (cần PostgreSQL ở localhost:5432)
@@ -60,18 +65,21 @@ mvn -pl services/identity-service spring-boot:run -Dspring-boot.run.profiles=loc
 
 1. **Gọi đồng bộ (REST nội bộ)**: với mỗi contract trong `ats-contracts`, service sở hữu mở API nội bộ
    (ví dụ `GET /internal/jobs/{id}`), service dùng nó có một class cài đặt interface bằng `RestClient`
-   và khai báo `@Bean`. Cần: `DepartmentDirectory`, `UserAccountContract.findById` (identity),
-   `JobDirectory`, `SkillCatalog` (job), `ApplicationDirectory` (candidate), `InterviewDirectory` (interview),
-   `JobApplicationCounter` (job gọi candidate). Nhớ đổi lỗi HTTP (404, 403, 409) về lại exception tương ứng.
+   và khai báo `@Bean`. Cần: `DepartmentDirectory`, `UserAccountContract` (identity, dùng bởi core và notification);
+   `JobDirectory`, `ApplicationDirectory`, `InterviewDirectory` (core, dùng bởi notification). Các contract giữa
+   job, candidate và interview đã chạy trong cùng tiến trình ở `core-service`.
+   Nhớ đổi lỗi HTTP (404, 403, 409) về lại exception tương ứng.
    Trên Boot 4 cần thêm `spring-boot-starter-restclient` để có `RestClient.Builder`.
 2. **Xác thực ở từng service**: `JwtAuthenticationFilter` và `JwtTokenService` đang chỉ ở identity-service. Các
    service khác cần kiểm tra token (đưa phần verify vào `ats-common`) để có `CurrentUser`.
-3. **Kafka**: các event trong `ats-contracts` đang chỉ là Spring event nội bộ. Cần publish lên Kafka (identity,
-   candidate, interview) và consume ở interview (`PipelineSyncListener`) và notification (các listener gửi mail).
+3. **Kafka**: các event trong `ats-contracts` đang chỉ là Spring event nội bộ. Event giữa các module trong core
+   (ví dụ `PipelineSyncListener` của interview) vẫn là Spring event. Cần publish lên Kafka (identity, core) và
+   consume ở notification (các listener gửi mail).
    Cân nhắc outbox để không mất event khi transaction commit nhưng gửi Kafka lỗi, và chống xử lý trùng.
 4. **API gateway** (`services/api-gateway`, Spring Cloud Gateway) ở cổng 8080, route `/api/v1/...` tới từng service.
    Lưu ý: Spring Cloud 2026.0.x đòi Spring Boot 4.2; với Boot 4.1 dùng Spring Cloud 2025.1.x hoặc nâng Boot.
-   `/api/v1/public/jobs/{id}/applications` thuộc candidate-service, còn lại của `/api/v1/public/jobs` thuộc job-service.
+   Route `/api/v1/auth/**`, `/api/v1/users/**` tới identity; `/api/v1/notifications/**`, `/api/v1/email-templates/**`,
+   `/api/v1/email-logs/**`, `/api/v1/public/hm-actions/**` tới notification; còn lại tới core-service.
 5. **docker-compose**: thêm Kafka và gateway; khi có gateway thì bỏ `ports` của từng service.
 6. **Test xuyên service** (`tests/system-tests`): viết lại để chạy qua gateway trên stack thật; email và huỷ
    phỏng vấn giờ xảy ra bất đồng bộ nên cần chờ/poll.
