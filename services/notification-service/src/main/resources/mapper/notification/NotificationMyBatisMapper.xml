@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ats.notification.infrastructure.persistence.mapper.NotificationMyBatisMapper">
+
+    <!-- templates -->
+
+    <sql id="templateColumns">
+        id, template_type, template_name, subject, body_html, version, is_active AS active, updated_at, updated_by
+    </sql>
+
+    <select id="findTemplateByType"
+            resultType="com.ats.notification.infrastructure.persistence.record.EmailTemplateRecord">
+        SELECT <include refid="templateColumns"/> FROM email_templates WHERE template_type = #{type}
+    </select>
+
+    <select id="findAllTemplates"
+            resultType="com.ats.notification.infrastructure.persistence.record.EmailTemplateRecord">
+        SELECT <include refid="templateColumns"/> FROM email_templates ORDER BY id
+    </select>
+
+    <update id="updateTemplate">
+        UPDATE email_templates
+           SET template_name = #{templateName}, subject = #{subject}, body_html = #{bodyHtml}, version = #{version},
+               is_active = #{active}, updated_at = #{updatedAt}, updated_by = #{updatedBy}
+         WHERE id = #{id}
+    </update>
+
+    <!-- email log -->
+
+    <sql id="logColumns">
+        id, email_type, template_version, recipient, subject, body_html, application_id, interview_id, attachments,
+        status, attempts, last_error, next_attempt_at, sent_at, created_at, created_by
+    </sql>
+
+    <insert id="insertLog" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO email_logs (email_type, template_version, recipient, subject, body_html, application_id,
+                                interview_id, attachments, status, attempts, last_error, next_attempt_at, sent_at,
+                                created_at, created_by)
+        VALUES (#{emailType}, #{templateVersion}, #{recipient}, #{subject}, #{bodyHtml}, #{applicationId},
+                #{interviewId}, #{attachments}, #{status}, #{attempts}, #{lastError}, #{nextAttemptAt}, #{sentAt},
+                #{createdAt}, #{createdBy})
+    </insert>
+
+    <update id="updateLog">
+        UPDATE email_logs
+           SET status = #{status}, attempts = #{attempts}, last_error = #{lastError},
+               next_attempt_at = #{nextAttemptAt}, sent_at = #{sentAt}
+         WHERE id = #{id}
+    </update>
+
+    <select id="findLogById" resultType="com.ats.notification.infrastructure.persistence.record.EmailLogRecord">
+        SELECT <include refid="logColumns"/> FROM email_logs WHERE id = #{id}
+    </select>
+
+    <select id="findDueLogs" resultType="com.ats.notification.infrastructure.persistence.record.EmailLogRecord">
+        SELECT <include refid="logColumns"/>
+          FROM email_logs
+         WHERE status = 'PENDING' AND next_attempt_at &lt;= #{now}
+         ORDER BY next_attempt_at, id
+         LIMIT #{limit}
+    </select>
+
+    <select id="countActiveLogs" resultType="int">
+        SELECT COUNT(*) FROM email_logs
+         WHERE email_type = #{type} AND application_id = #{applicationId} AND status IN ('PENDING', 'SENT')
+    </select>
+
+    <sql id="logWhere">
+        <where>
+            <if test="q.type != null">AND email_type = #{q.type}</if>
+            <if test="q.status != null">AND status = #{q.status}</if>
+            <if test="q.applicationId != null">AND application_id = #{q.applicationId}</if>
+            <if test="q.recipient != null and q.recipient != ''">AND LOWER(recipient) = LOWER(#{q.recipient})</if>
+            <if test="q.from != null">AND CAST(created_at AS DATE) &gt;= #{q.from}</if>
+            <if test="q.to != null">AND CAST(created_at AS DATE) &lt;= #{q.to}</if>
+        </where>
+    </sql>
+
+    <select id="searchLogs" resultType="com.ats.notification.infrastructure.persistence.record.EmailLogRecord">
+        SELECT id, email_type, template_version, recipient, subject, application_id, interview_id, status, attempts,
+               last_error, next_attempt_at, sent_at, created_at, created_by
+          FROM email_logs
+        <include refid="logWhere"/>
+         ORDER BY created_at DESC, id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countLogs" resultType="long">
+        SELECT COUNT(*) FROM email_logs <include refid="logWhere"/>
+    </select>
+
+    <!-- actionable tokens -->
+
+    <insert id="insertToken" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO actionable_email_tokens (token_hash, application_id, hiring_manager_id, expires_at, used_at,
+                                             decision, created_at)
+        VALUES (#{tokenHash}, #{applicationId}, #{hiringManagerId}, #{expiresAt}, #{usedAt}, #{decision},
+                #{createdAt})
+    </insert>
+
+    <update id="updateToken">
+        UPDATE actionable_email_tokens SET used_at = #{usedAt}, decision = #{decision} WHERE id = #{id}
+    </update>
+
+    <select id="findTokenByHash"
+            resultType="com.ats.notification.infrastructure.persistence.record.ActionableEmailTokenRecord">
+        SELECT id, token_hash, application_id, hiring_manager_id, expires_at, used_at, decision, created_at
+          FROM actionable_email_tokens
+         WHERE token_hash = #{hash}
+    </select>
+</mapper>
