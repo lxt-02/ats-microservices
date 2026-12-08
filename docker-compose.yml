@@ -30,6 +30,7 @@ x-common-env: &common-env
   ATS_JWT_ISSUER: ${ATS_JWT_ISSUER:-ats-auth-service}
   ATS_ACCESS_TOKEN_TTL_SECONDS: ${ATS_ACCESS_TOKEN_TTL_SECONDS:-900}
   ATS_REFRESH_TOKEN_TTL_SECONDS: ${ATS_REFRESH_TOKEN_TTL_SECONDS:-604800}
+  ATS_INTERNAL_TOKEN: ${ATS_INTERNAL_TOKEN:-dev-only-change-this-internal-token}
   ATS_IDENTITY_URL: http://identity-service:8080
   ATS_CORE_URL: http://core-service:8080
   ATS_NOTIFICATION_URL: http://notification-service:8080

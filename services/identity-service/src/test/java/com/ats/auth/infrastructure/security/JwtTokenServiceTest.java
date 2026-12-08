@@ -1,6 +1,6 @@
 package com.ats.auth.infrastructure.security;
 
-import com.ats.auth.infrastructure.configuration.JwtProperties;
+import com.ats.shared.security.jwt.JwtProperties;
 import com.ats.shared.exception.AuthenticationFailedException;
 import com.ats.shared.security.CurrentUser;
 import org.junit.jupiter.api.Test;
