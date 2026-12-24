@@ -1,5 +1,6 @@
 package com.ats.interview.infrastructure.persistence.record;
 
+import com.ats.shared.persistence.AuditableRecord;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -12,9 +13,8 @@ import java.time.LocalDate;
 @Getter
 @Setter
 @NoArgsConstructor
-public class InterviewRecord {
+public class InterviewRecord extends AuditableRecord {
 
-    private Long id;
     private Long applicationId;
     private Long jobId;
     private Long candidateId;
@@ -36,8 +36,4 @@ public class InterviewRecord {
     private String notesFileName;
     private Instant notesImportedAt;
     private String cancelReason;
-    private Instant createdAt;
-    private String createdBy;
-    private Instant updatedAt;
-    private String updatedBy;
 }
