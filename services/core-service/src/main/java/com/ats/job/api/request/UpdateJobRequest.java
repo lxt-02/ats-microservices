@@ -8,6 +8,6 @@ public final class UpdateJobRequest {
     }
 
     public static UpdateJobCommand toCommand(Long id, JobFormRequest form) {
-        return new UpdateJobCommand(id, form.toCommand());
+        return new UpdateJobCommand(id, form.version(), form.toCommand());
     }
 }

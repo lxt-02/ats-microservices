@@ -10,7 +10,14 @@ import java.util.Optional;
 /** Persists a job together with its required skills. Finders ignore soft-deleted jobs. */
 public interface JobRepository {
 
+    /**
+     * Refused with a ConflictException when somebody else saved the job after this copy was loaded.
+     * The number of hires is not written here, see {@link #fillOpening}.
+     */
     Job save(Job job);
+
+    /** Counts one more hire if an opening is free, in one atomic update; false when every opening is taken. */
+    boolean fillOpening(Long id);
 
     Optional<Job> findById(Long id);
 

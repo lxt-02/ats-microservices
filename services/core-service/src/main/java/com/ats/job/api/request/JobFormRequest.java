@@ -18,6 +18,8 @@ import java.util.Set;
 /**
  * Requisition form fields (SCR-JOB-001). Format rules are checked here; required fields are only enforced when
  * the job is submitted or published, so a draft may be saved half-filled (title required).
+ * {@code version} is only read when editing: send back the version of the job that was opened, and the edit is
+ * refused (409) if somebody else changed the job in the meantime.
  * {@code recruiterId} is only read when an admin creates a job; a recruiter is always assigned to themself.
  */
 public record JobFormRequest(
@@ -46,7 +48,8 @@ public record JobFormRequest(
         Boolean requiresApproval,
         @Size(max = 150) String utmSource,
         @Size(max = 150) String utmMedium,
-        Long recruiterId
+        Long recruiterId,
+        Integer version
 ) {
 
     public JobFormCommand toCommand() {

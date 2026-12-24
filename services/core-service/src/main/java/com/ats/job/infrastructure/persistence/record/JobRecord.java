@@ -37,4 +37,6 @@ public class JobRecord extends SoftDeletableRecord {
     private String utmMedium;
     private Instant publishedAt;
     private Instant closedAt;
+    private int hiredCount;
+    private int version;
 }

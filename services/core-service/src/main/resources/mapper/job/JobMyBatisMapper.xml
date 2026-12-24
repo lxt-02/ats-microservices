@@ -12,7 +12,8 @@
         id, department_id, recruiter_id, hiring_manager_id, title, description, employment_type, location,
         positions_count, salary_min, salary_max, salary_currency, deadline, priority, requires_approval, status,
         approved_by, approved_at, rejection_reason, utm_source, utm_medium, published_at, closed_at,
-        created_at, updated_at, created_by, updated_by, is_deleted, deleted_at
+        created_at, updated_at, created_by, updated_by, is_deleted, deleted_at,
+        hired_count, version
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
@@ -54,8 +55,16 @@
                updated_at        = #{updatedAt},
                updated_by        = #{updatedBy},
                is_deleted        = #{deleted},
-               deleted_at        = #{deletedAt}
-         WHERE id = #{id}
+               deleted_at        = #{deletedAt},
+               version           = version + 1
+         WHERE id = #{id} AND version = #{version}
+    </update>
+
+    <update id="fillOpening">
+        UPDATE jobs
+           SET hired_count = hired_count + 1,
+               version     = version + 1
+         WHERE id = #{id} AND is_deleted = FALSE AND hired_count &lt; positions_count
     </update>
 
     <select id="findActiveById" resultMap="jobRecord">

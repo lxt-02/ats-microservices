@@ -19,6 +19,7 @@ public record JobResponse(
         EmploymentType employmentType,
         String location,
         int positionsCount,
+        int hiredCount,
         BigDecimal salaryMin,
         BigDecimal salaryMax,
         SalaryCurrency salaryCurrency,
@@ -42,7 +43,8 @@ public record JobResponse(
         Instant createdAt,
         Instant updatedAt,
         String createdBy,
-        String updatedBy
+        String updatedBy,
+        int version
 ) {
 
     public static JobResponse from(Job job, String departmentName, List<SkillResponse> skills,
@@ -55,6 +57,7 @@ public record JobResponse(
                 details.employmentType(),
                 details.location(),
                 details.positionsCount(),
+                job.getHiredCount(),
                 details.salary().min(),
                 details.salary().max(),
                 details.salary().currency(),
@@ -78,7 +81,8 @@ public record JobResponse(
                 job.getCreatedAt(),
                 job.getUpdatedAt(),
                 job.getCreatedBy(),
-                job.getUpdatedBy()
+                job.getUpdatedBy(),
+                job.getVersion()
         );
     }
 }

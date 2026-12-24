@@ -37,12 +37,15 @@ public class JobApplication {
     private final String createdBy;
     private Instant updatedAt;
     private String updatedBy;
+    /** Version of the row this copy was read from (optimistic locking). */
+    private final int version;
     private final List<StageTransition> newTransitions = new ArrayList<>();
 
     private JobApplication(Long id, Long jobId, Long candidateId, Long cvId, ApplicationStatus status,
                            String coverLetter, ApplicationSource source, String referralCode, UtmTracking utm,
                            Long transferredFromId, HiringDecision hiringDecision, Instant appliedAt,
-                           Instant statusChangedAt, String createdBy, Instant updatedAt, String updatedBy) {
+                           Instant statusChangedAt, String createdBy, Instant updatedAt, String updatedBy,
+                           int version) {
         this.id = id;
         this.jobId = Objects.requireNonNull(jobId, "Job is required");
         this.candidateId = Objects.requireNonNull(candidateId, "Candidate is required");
@@ -59,6 +62,7 @@ public class JobApplication {
         this.createdBy = createdBy;
         this.updatedAt = updatedAt;
         this.updatedBy = updatedBy;
+        this.version = version;
     }
 
     /** A new application, in status NEW. */
@@ -66,7 +70,7 @@ public class JobApplication {
                                         ApplicationSource source, String referralCode, UtmTracking utm,
                                         String actor, Instant now) {
         JobApplication application = new JobApplication(null, jobId, candidateId, cvId, ApplicationStatus.NEW,
-                coverLetter, source, referralCode, utm, null, null, now, now, actor, now, actor);
+                coverLetter, source, referralCode, utm, null, null, now, now, actor, now, actor, 0);
         application.newTransitions.add(new StageTransition(null, null, ApplicationStatus.NEW, null, actor, now));
         return application;
     }
@@ -75,9 +79,10 @@ public class JobApplication {
                                          String coverLetter, ApplicationSource source, String referralCode,
                                          UtmTracking utm, Long transferredFromId, HiringDecision hiringDecision,
                                          Instant appliedAt, Instant statusChangedAt, String createdBy,
-                                         Instant updatedAt, String updatedBy) {
+                                         Instant updatedAt, String updatedBy, int version) {
         return new JobApplication(id, jobId, candidateId, cvId, status, coverLetter, source, referralCode, utm,
-                transferredFromId, hiringDecision, appliedAt, statusChangedAt, createdBy, updatedAt, updatedBy);
+                transferredFromId, hiringDecision, appliedAt, statusChangedAt, createdBy, updatedAt, updatedBy,
+                version);
     }
 
     /**
@@ -135,7 +140,7 @@ public class JobApplication {
     /** The application on the target job: status NEW, same candidate and CV, linked to its source. */
     public JobApplication transferTo(Long targetJobId, String note, String actor, Instant now) {
         JobApplication copy = new JobApplication(null, targetJobId, candidateId, cvId, ApplicationStatus.NEW,
-                coverLetter, source, referralCode, utm, id, null, now, now, actor, now, actor);
+                coverLetter, source, referralCode, utm, id, null, now, now, actor, now, actor, 0);
         copy.newTransitions.add(new StageTransition(null, null, ApplicationStatus.NEW,
                 clean(note) == null ? "Transferred from job " + jobId : clean(note), actor, now));
         return copy;
@@ -253,5 +258,9 @@ public class JobApplication {
 
     public String getUpdatedBy() {
         return updatedBy;
+    }
+
+    public int getVersion() {
+        return version;
     }
 }

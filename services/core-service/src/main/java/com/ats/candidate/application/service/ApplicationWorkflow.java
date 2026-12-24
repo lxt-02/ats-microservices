@@ -5,22 +5,29 @@ import com.ats.candidate.domain.aggregate.JobApplication;
 import com.ats.candidate.domain.enums.ApplicationStatus;
 import com.ats.candidate.domain.repository.JobApplicationRepository;
 import com.ats.candidate.domain.valueobject.StageTransition;
+import com.ats.job.application.contract.JobOpenings;
 import com.ats.shared.exception.ResourceNotFoundException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-/** Loads applications, saves them with their audit trail and publishes the state changes. */
+/**
+ * Loads applications, saves them with their audit trail and publishes the state changes. Every way to become HIRED
+ * ends in {@link #save}, so this is where the opening of the job is taken (BRULE-18).
+ */
 @Service
 public class ApplicationWorkflow {
 
     private final JobApplicationRepository applicationRepository;
     private final ApplicationEventPublisher events;
+    private final JobOpenings jobOpenings;
 
-    public ApplicationWorkflow(JobApplicationRepository applicationRepository, ApplicationEventPublisher events) {
+    public ApplicationWorkflow(JobApplicationRepository applicationRepository, ApplicationEventPublisher events,
+                               JobOpenings jobOpenings) {
         this.applicationRepository = applicationRepository;
         this.events = events;
+        this.jobOpenings = jobOpenings;
     }
 
     public JobApplication load(Long applicationId) {
@@ -43,6 +50,9 @@ public class ApplicationWorkflow {
     public JobApplication save(JobApplication application) {
         List<StageTransition> transitions = application.getNewTransitions();
         JobApplication saved = applicationRepository.save(application);
+        if (transitions.stream().anyMatch(transition -> transition.toStatus() == ApplicationStatus.HIRED)) {
+            jobOpenings.fillOpening(saved.getJobId(), saved.getUpdatedBy());
+        }
         for (StageTransition transition : transitions) {
             if (transition.fromStatus() != null) {
                 events.publishEvent(new ApplicationStatusChangedEvent(saved.getId(), saved.getJobId(),

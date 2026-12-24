@@ -150,4 +150,43 @@ class JobTest {
                 "<p>Hi</p><script>alert(1)</script>", Set.of(), null, null, null, true, null, null);
         assertEquals("<p>Hi</p>", withScript.description());
     }
+
+    private static Job published(int openings, int hired) {
+        return Job.restore(1L, 5L, withOpenings(openings), JobStatus.PUBLISHED, 7L, NOW, null, NOW, null, NOW, NOW,
+                "5", "5", false, null, hired, 3);
+    }
+
+    private static JobDetails withOpenings(int openings) {
+        JobDetails d = details("Java Dev", true, null);
+        return new JobDetails(d.title(), d.departmentId(), d.employmentType(), d.location(), openings, d.salary(),
+                d.description(), d.skillIds(), d.hiringManagerId(), d.deadline(), d.priority(),
+                d.requiresApproval(), d.utmSource(), d.utmMedium());
+    }
+
+    @Test
+    void openingsCannotGoBelowHiresAndAFilledJobCloses() {
+        assertEquals("JOB_R10", rule(() -> published(3, 2).revise(withOpenings(1), "5", TODAY, NOW)));
+
+        Job stillOpen = published(3, 1);
+        stillOpen.revise(withOpenings(2), "5", TODAY, NOW);
+        assertEquals(JobStatus.PUBLISHED, stillOpen.getStatus());
+        assertFalse(stillOpen.closeIfFilled("5", NOW));
+
+        Job nowFilled = published(3, 2);
+        nowFilled.revise(withOpenings(2), "5", TODAY, NOW);
+        assertEquals(JobStatus.CLOSED, nowFilled.getStatus());
+    }
+
+    @Test
+    void aFilledJobNeedsMoreOpeningsBeforeItIsPublishedAgain() {
+        Job job = published(1, 1);
+        assertTrue(job.closeIfFilled("5", NOW));
+        job.reopen("5", NOW);
+        assertFalse(job.isReadyToPublish(TODAY));
+        assertEquals("JOB_R9", rule(() -> job.publish("5", TODAY, NOW)));
+
+        job.revise(withOpenings(2), "5", TODAY, NOW);
+        job.publish("5", TODAY, NOW);
+        assertEquals(JobStatus.PUBLISHED, job.getStatus());
+    }
 }

@@ -31,4 +31,5 @@ public class JobApplicationRecord extends AuditableRecord {
     private Instant decidedAt;
     private Instant appliedAt;
     private Instant statusChangedAt;
+    private int version;
 }

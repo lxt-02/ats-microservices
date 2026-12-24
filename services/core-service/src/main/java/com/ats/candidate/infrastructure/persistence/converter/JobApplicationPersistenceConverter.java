@@ -42,6 +42,7 @@ public final class JobApplicationPersistenceConverter {
         record.setUpdatedAt(application.getUpdatedAt());
         record.setCreatedBy(application.getCreatedBy());
         record.setUpdatedBy(application.getUpdatedBy());
+        record.setVersion(application.getVersion());
         return record;
     }
 
@@ -55,7 +56,7 @@ public final class JobApplicationPersistenceConverter {
                 record.getReferralCode(),
                 new UtmTracking(record.getUtmSource(), record.getUtmMedium(), record.getUtmCampaign()),
                 record.getTransferredFromId(), decision, record.getAppliedAt(), record.getStatusChangedAt(),
-                record.getCreatedBy(), record.getUpdatedAt(), record.getUpdatedBy());
+                record.getCreatedBy(), record.getUpdatedAt(), record.getUpdatedBy(), record.getVersion());
     }
 
     public static StageTransitionRecord toRecord(Long applicationId, StageTransition transition) {

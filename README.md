@@ -158,6 +158,10 @@ Bất kỳ bước nào trước OFFERED → REJECTED          NEW / CV_SCREENIN
   ứng viên chưa nộp vào đó.
 - Mọi lần đổi trạng thái được ghi vào `stage_transitions` (ai, lúc nào, từ → đến, ghi chú) và phát
   `ApplicationStatusChangedEvent` sau commit.
+- Giới hạn số chỗ tuyển (BRULE-18): mỗi người `HIRED` chiếm một chỗ của job (`jobs.hired_count`), hết chỗ thì trả 409
+  `JOB_R9`, tuyển đủ thì job tự đóng. Không giảm được `positionsCount` xuống dưới số người đã tuyển (`JOB_R10`).
+- Job và đơn có cột `version` (optimistic locking): lưu đè lên bản đã bị người khác sửa thì trả 409. Khi sửa job, gửi
+  lại `version` đã nhận được lúc mở form.
 - Trạng thái là cố định theo BRULE-12; Admin chỉ đổi tên, thứ tự, màu cột Kanban (`pipeline_stages`).
 
 ### Phỏng vấn (UC-02.11 – 02.15, UC-04.6)
@@ -256,6 +260,8 @@ Các test dưới đây nằm ở `tests/system-tests` (profile `system-tests`),
 - `CandidateAccountIntegrationTest`: đăng ký, xác minh email, đơn của tôi, đăng nhập và khoá tài khoản, quên/đặt lại
   mật khẩu, chuyển hướng LinkedIn.
 - `ReportingIntegrationTest`: phễu, tỉ lệ chuyển đổi, team, nguồn UTM, phạm vi dữ liệu, xuất Excel/CSV.
+- `JobOpeningsIntegrationTest` (trong core-service, chạy được): giới hạn chỗ tuyển, hai người cùng nhận chỗ cuối, sửa job
+  trên bản cũ.
 - Unit test: chỉ số báo cáo, LinkedIn login, quy tắc mật khẩu/khoá/link 1 lần, Google login, refresh token, JWT, trạng thái Job, lọc HTML, kiểm tra file CV, đọc PDF/DOCX, trích xuất CV,
   máy trạng thái đơn ứng tuyển (`JobApplicationTest`), phỏng vấn, kiểm tra mẫu Interview Notes, đọc Excel.
 

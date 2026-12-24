@@ -8,6 +8,7 @@ import com.ats.job.application.service.JobLoader;
 import com.ats.job.application.service.JobResponseAssembler;
 import com.ats.job.domain.aggregate.Job;
 import com.ats.job.domain.repository.JobRepository;
+import com.ats.shared.exception.ConflictException;
 import com.ats.shared.security.CurrentUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +41,9 @@ public class UpdateJobUseCase {
     public JobResponse execute(UpdateJobCommand command, CurrentUser user) {
         Job job = jobLoader.load(command.id());
         accessPolicy.ensureCanManage(job, user);
+        if (command.expectedVersion() != null && command.expectedVersion() != job.getVersion()) {
+            throw new ConflictException("This job was changed by someone else. Reload it and try again.");
+        }
         JobDetails details = command.form().toDetails();
         referenceValidator.validate(details);
 
