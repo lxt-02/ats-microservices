@@ -22,7 +22,7 @@ applicant-tracking-system/
 │   └── ats-contracts/         # thứ các service công bố cho nhau: interface contract + DTO + event
 │                              #   JobDirectory, SkillCatalog (job) · ApplicationDirectory (candidate)
 │                              #   InterviewDirectory (interview) · DepartmentDirectory, UserAccountContract (identity)
-│                              #   ApplicationSubmitted/StatusChanged/CandidateTransferred, InterviewScheduled/Cancelled,
+│                              #   ApplicationSubmitted/StatusChanged/CandidateTransferred, InterviewScheduled/Cancelled, SlaAlertRaised,
 │                              #   OfferApprovalRequested/ApprovalCompleted/Sent/Closed,
 │                              #   PasswordResetRequested, EmailVerificationRequested
 ├── services/
@@ -30,7 +30,7 @@ applicant-tracking-system/
 │   ├── core-service/          # :8082  modular monolith, DB ats_core, gồm các module:
 │   │                          #   job (job, skill, Career Site) · candidate (candidate, CV, pipeline)
 │   │                          #   interview (interview, mẫu Interview Notes) · offer (offer, duyệt offer)
-│   │                          #   reporting (báo cáo)
+│   │                          #   sla (giới hạn thời gian từng vòng) · reporting (báo cáo)
 │   └── notification-service/  # :8083  email, mẫu email, email log   DB ats_notification
 ├── tests/system-tests/        # các test luồng xuyên service cũ (chưa chạy được, xem TODO)
 └── infras/                    # postgres (tạo 3 database), prometheus, grafana
@@ -134,6 +134,9 @@ Phân quyền 2 lớp:
 | GET/POST | `/api/v1/interview-invitations?jobId=&round=` `{jobId, round, applicationIds}` | Recruiter của job, Admin |
 | GET/POST | `/api/v1/public/interview-bookings/{token}` `{slotId}`, POST `/none-suitable` | Ứng viên qua link email |
 | POST | `/internal/interview-invitations/{id}/email` | notification-service (`X-Internal-Token`) |
+| GET | `/api/v1/overdue-applications?page=&size=`, `/alerts` | Recruiter, Hiring Manager, Admin (theo job được giao) |
+| GET/PUT | `/api/v1/stage-time-limits` | Admin |
+| GET | `/internal/sla-alerts/{id}/email` | notification-service (`X-Internal-Token`) |
 | GET/POST/PUT | `/api/v1/interview-templates`, GET `/{id}/file` | Đọc/tải: Recruiter; tạo/sửa: Admin |
 | POST | `/api/v1/notifications/interview-results` `{interviewIds}`, `/decisions` `{applicationIds, decision, message}` | Recruiter của job, Admin |
 | POST | `/api/v1/notifications/hm-profile-share` `{applicationId, message}` | Recruiter của job, Admin |
@@ -240,6 +243,18 @@ DRAFT → PENDING_APPROVAL → APPROVED → SENT → ACCEPTED / DECLINED / EXPIR
 - Lương chỉ recruiter của job, người duyệt và ứng viên xem được (NFR-SEC-10), Admin cũng nhận 403. Event không chứa lương
   hay token: notification-service gọi API nội bộ để lấy nội dung email kèm link mới. **Phần gửi email chưa nối** (xem TODO).
 
+### Giới hạn thời gian từng vòng (UC-02.24, UC-04.8, BRULE-25)
+
+- Vào mỗi vòng là một đồng hồ mới (`sla_clocks`), tính theo giờ làm việc: mặc định thứ 2 đến thứ 6, 08:30–12:00 và
+  13:00–17:30 (GMT+7), trừ ngày lễ. Hạn được tính sẵn lúc vào vòng; Admin đổi cài đặt sau đó thì hạn cũ giữ nguyên.
+- Hai vòng phỏng vấn tính từ lúc buổi phỏng vấn kết thúc: đổi lịch thì hạn dời theo, huỷ lịch thì tính từ lúc huỷ.
+- Cảnh báo ở 80% và 100% cho người phụ trách, 8 giờ làm việc sau đó cho người được báo tiếp (Hiring Manager, hoặc HR Director
+  chỉ qua email, địa chỉ lấy từ chính sách duyệt offer). Kiểm tra mỗi 5 phút (`ats.sla.alert-cron`), mỗi mức một lần cho mỗi
+  lượt vào vòng dù chạy nhiều instance. Hệ thống ngừng một thời gian mà đã quá hạn thì bỏ qua mức 80%.
+- Danh sách quá hạn gồm hồ sơ đã qua 80% thời gian, hạn sớm đứng trước; `minutesLeft` âm là đã trễ.
+- Đơn có từ trước migration V013 chỉ có đồng hồ từ lần chuyển vòng tiếp theo.
+- Ngày nghỉ trong lịch này cũng không được tự chọn khi xem trước khung giờ phỏng vấn.
+
 ### Tài khoản ứng viên (UC-01.7 – 01.10)
 
 - Đăng ký bằng họ tên, email, mật khẩu (≥ 8 ký tự, có chữ hoa, số, ký tự đặc biệt; BCrypt cost 12) → đăng nhập ngay
@@ -326,6 +341,8 @@ Các test dưới đây nằm ở `tests/system-tests` (profile `system-tests`),
   job trên bản cũ.
 - `InterviewBookingIntegrationTest` (trong core-service, chạy được): mở khung giờ, 50 người cùng chọn một giờ, đổi lịch một lần,
   hạn của thư mời, nhắc lịch.
+- `StageTimeLimitIntegrationTest` (trong core-service, chạy được): cảnh báo từng mức, nhiều instance cùng kiểm tra, đồng hồ đi theo
+  lịch phỏng vấn, đổi cài đặt.
 - `OfferFlowIntegrationTest` (trong core-service, chạy được): duyệt 1 và 2 cấp, từ chối, revise, rút offer, trả lời qua link,
   hết hạn, nhắc duyệt, phân quyền xem lương, cùng lúc nhận và rút offer.
 - Unit test: chỉ số báo cáo, LinkedIn login, quy tắc mật khẩu/khoá/link 1 lần, Google login, refresh token, JWT, trạng thái Job, lọc HTML, kiểm tra file CV, đọc PDF/DOCX, trích xuất CV,

@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ats.sla.infrastructure.persistence.mapper.SlaMyBatisMapper">
+
+    <sql id="clockColumns">
+        id, application_id, job_id, stage, limit_hours, escalation_contact, entered_at, starts_at, warn_at, due_at,
+        escalate_at, stopped_at
+    </sql>
+
+    <sql id="alertColumns">
+        id, clock_id, alert_level, recipient_role, recipient_user_id, raised_at
+    </sql>
+
+    <select id="findLimits" resultType="com.ats.sla.infrastructure.persistence.record.StageLimitRecord">
+        SELECT stage, limit_hours, enabled, escalation_contact FROM sla_stage_limits
+    </select>
+
+    <select id="findWorkingTime" resultType="com.ats.sla.infrastructure.persistence.record.WorkingTimeRecord">
+        SELECT working_days, working_hours FROM sla_working_time WHERE id = 1
+    </select>
+
+    <select id="lockWorkingTime" resultType="com.ats.sla.infrastructure.persistence.record.WorkingTimeRecord"
+            flushCache="true">
+        SELECT working_days, working_hours FROM sla_working_time WHERE id = 1 FOR UPDATE
+    </select>
+
+    <select id="findHolidays" resultType="com.ats.sla.infrastructure.persistence.record.HolidayRecord">
+        SELECT holiday, holiday_name FROM sla_holidays ORDER BY holiday
+    </select>
+
+    <update id="updateLimit">
+        UPDATE sla_stage_limits
+           SET limit_hours = #{limitHours}, enabled = #{enabled}, escalation_contact = #{escalationContact}
+         WHERE stage = #{stage}
+    </update>
+
+    <update id="updateWorkingTime">
+        UPDATE sla_working_time SET working_days = #{days}, working_hours = #{hours} WHERE id = 1
+    </update>
+
+    <delete id="deleteHolidays">
+        DELETE FROM sla_holidays
+    </delete>
+
+    <insert id="insertHoliday">
+        INSERT INTO sla_holidays (holiday, holiday_name) VALUES (#{day}, #{name})
+    </insert>
+
+    <insert id="insertSettingsChange">
+        INSERT INTO sla_settings_changes (old_value, new_value, changed_by, changed_at)
+        VALUES (#{oldValue}, #{newValue}, #{actor}, #{now})
+    </insert>
+
+    <insert id="insertClock" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO sla_clocks (application_id, job_id, stage, limit_hours, escalation_contact, entered_at, starts_at,
+                                warn_at, due_at, escalate_at)
+        VALUES (#{applicationId}, #{jobId}, #{stage}, #{limitHours}, #{escalationContact}, #{enteredAt},
+                #{startsAt}, #{warnAt}, #{dueAt}, #{escalateAt})
+    </insert>
+
+    <update id="updateClock">
+        UPDATE sla_clocks
+           SET starts_at = #{startsAt}, warn_at = #{warnAt}, due_at = #{dueAt}, escalate_at = #{escalateAt}
+         WHERE id = #{id}
+    </update>
+
+    <select id="findClock" resultType="com.ats.sla.infrastructure.persistence.record.StageClockRecord">
+        SELECT <include refid="clockColumns"/> FROM sla_clocks WHERE id = #{id}
+    </select>
+
+    <select id="lockClock" resultType="com.ats.sla.infrastructure.persistence.record.StageClockRecord"
+            flushCache="true">
+        SELECT <include refid="clockColumns"/> FROM sla_clocks WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <select id="lockRunningClock" resultType="com.ats.sla.infrastructure.persistence.record.StageClockRecord"
+            flushCache="true">
+        SELECT <include refid="clockColumns"/> FROM sla_clocks
+         WHERE application_id = #{applicationId} AND stopped_at IS NULL FOR UPDATE
+    </select>
+
+    <update id="stopClock">
+        UPDATE sla_clocks SET stopped_at = #{now} WHERE application_id = #{applicationId} AND stopped_at IS NULL
+    </update>
+
+    <!-- Same conditions as StageClock.isDue -->
+    <select id="findIdsToAlert" resultType="long">
+        SELECT c.id
+          FROM sla_clocks c
+         WHERE c.stopped_at IS NULL
+           AND c.warn_at &lt;= #{now}
+           AND ((c.due_at &gt; #{now} AND <include refid="notRaised"><property name="level" value="WARNING"/></include>)
+             OR (c.due_at &lt;= #{now} AND <include refid="notRaised"><property name="level" value="DUE"/></include>)
+             OR (c.escalate_at &lt;= #{now}
+                 AND <include refid="notRaised"><property name="level" value="ESCALATION"/></include>))
+         ORDER BY c.due_at, c.id
+         LIMIT #{limit}
+    </select>
+
+    <sql id="notRaised">
+        NOT EXISTS (SELECT 1 FROM sla_alerts a WHERE a.clock_id = c.id AND a.alert_level = '${level}')
+    </sql>
+
+    <sql id="urgent">
+          FROM sla_clocks
+         WHERE stopped_at IS NULL
+           AND warn_at &lt;= #{now}
+        <if test="jobIds != null">
+           AND job_id IN <foreach collection="jobIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+    </sql>
+
+    <select id="findUrgent" resultType="com.ats.sla.infrastructure.persistence.record.StageClockRecord">
+        SELECT <include refid="clockColumns"/>
+        <include refid="urgent"/>
+         ORDER BY due_at, id
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countUrgent" resultType="long">
+        SELECT COUNT(*)
+        <include refid="urgent"/>
+    </select>
+
+    <insert id="insertAlert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO sla_alerts (clock_id, alert_level, recipient_role, recipient_user_id, raised_at)
+        VALUES (#{clockId}, #{alertLevel}, #{recipientRole}, #{recipientUserId}, #{raisedAt})
+    </insert>
+
+    <select id="findAlert" resultType="com.ats.sla.infrastructure.persistence.record.SlaAlertRecord">
+        SELECT <include refid="alertColumns"/> FROM sla_alerts WHERE id = #{id}
+    </select>
+
+    <select id="findAlerts" resultType="com.ats.sla.infrastructure.persistence.record.SlaAlertRecord">
+        SELECT <include refid="alertColumns"/> FROM sla_alerts
+         WHERE clock_id IN <foreach collection="clockIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="findActiveAlerts" resultType="com.ats.sla.infrastructure.persistence.record.SlaAlertRecord">
+        SELECT a.id, a.clock_id, a.alert_level, a.recipient_role, a.recipient_user_id, a.raised_at
+          FROM sla_alerts a
+          JOIN sla_clocks c ON c.id = a.clock_id
+         WHERE a.recipient_user_id = #{userId} AND c.stopped_at IS NULL
+         ORDER BY a.raised_at DESC, a.id DESC
+         LIMIT #{limit}
+    </select>
+</mapper>
