@@ -20,16 +20,18 @@ import com.ats.interview.domain.valueobject.Interviewer;
 import com.ats.shared.exception.ResourceNotFoundException;
 import com.ats.shared.infrastructure.time.ClockConfiguration;
 import com.ats.shared.security.CurrentUser;
+import com.ats.sla.application.contract.WorkingDays;
 import com.ats.user.application.response.UserResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /** UC-02.21 Publish Interview Slots: preview, publish, list and cancel. */
 @Service
@@ -43,15 +45,18 @@ public class ManageInterviewSlotsUseCase {
     private final InterviewerCalendar interviewerCalendar;
     private final InterviewSetup setup;
     private final JobRecruiterPolicy policy;
+    private final WorkingDays calendar;
     private final InterviewClock clock;
 
     public ManageInterviewSlotsUseCase(InterviewSlotRepository slotRepository,
                                        InterviewerCalendar interviewerCalendar, InterviewSetup setup,
-                                       JobRecruiterPolicy policy, InterviewClock clock) {
+                                       JobRecruiterPolicy policy, WorkingDays calendar,
+                                       InterviewClock clock) {
         this.slotRepository = slotRepository;
         this.interviewerCalendar = interviewerCalendar;
         this.setup = setup;
         this.policy = policy;
+        this.calendar = calendar;
         this.clock = clock;
     }
 
@@ -71,10 +76,15 @@ public class ManageInterviewSlotsUseCase {
         Duration length = Duration.ofMinutes(command.times().slotMinutes());
         List<BusyPeriod> busy = interviewerCalendar.findBusy(email, starts.getFirst(),
                 starts.getLast().plus(length));
+        // Weekends and holidays are not ticked (UC-04.8)
+        Set<LocalDate> workingDays = starts.stream()
+                .map(start -> LocalDate.ofInstant(start, ClockConfiguration.BUSINESS_ZONE)).distinct()
+                .filter(calendar::isWorkingDay).collect(Collectors.toSet());
         return starts.stream().map(start -> {
             Instant end = start.plus(length);
             boolean available = busy.stream().noneMatch(other -> other.overlaps(start, end));
-            return new SlotPreviewResponse(start, end, available, available && isWorkingDay(start),
+            return new SlotPreviewResponse(start, end, available, available
+                    && workingDays.contains(LocalDate.ofInstant(start, ClockConfiguration.BUSINESS_ZONE)),
                     available ? null : BUSY);
         }).toList();
     }
@@ -135,10 +145,5 @@ public class ManageInterviewSlotsUseCase {
             return Interview.interviewer(manager.fullName(), manager.email(), manager.id());
         }
         return Interview.interviewer(command.interviewerName(), command.interviewerEmail(), null);
-    }
-
-    private static boolean isWorkingDay(Instant time) {
-        DayOfWeek day = LocalDate.ofInstant(time, ClockConfiguration.BUSINESS_ZONE).getDayOfWeek();
-        return day != DayOfWeek.SATURDAY && day != DayOfWeek.SUNDAY;
     }
 }

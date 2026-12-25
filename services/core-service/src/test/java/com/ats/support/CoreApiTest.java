@@ -268,8 +268,12 @@ public abstract class CoreApiTest {
 
     /** As notification-service: no user token but the internal one. */
     protected HttpResponse<String> internal(String path) throws Exception {
+        return internal("POST", path);
+    }
+
+    protected HttpResponse<String> internal(String method, String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-                .header("X-Internal-Token", INTERNAL_TOKEN).POST(HttpRequest.BodyPublishers.noBody()).build();
+                .header("X-Internal-Token", INTERNAL_TOKEN).method(method, HttpRequest.BodyPublishers.noBody()).build();
         try (HttpClient client = HttpClient.newHttpClient()) {
             return client.send(request, HttpResponse.BodyHandlers.ofString());
         }
