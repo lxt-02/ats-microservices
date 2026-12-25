@@ -45,6 +45,14 @@ public class CandidateAccessPolicy {
         }
     }
 
+    /** The user may see the candidate and this CV; 404 otherwise. */
+    public void ensureCanViewCv(Long candidateId, Long cvId, CurrentUser user) {
+        ensureCanView(candidateId, user);
+        if (!candidateReadQuery.findVisibleCvIds(candidateId, visibilityFor(user)).contains(cvId)) {
+            throw new ResourceNotFoundException("CV not found: " + cvId);
+        }
+    }
+
     /** The job must exist and be assigned to the user (recruiter or hiring manager), unless admin. */
     public JobInfo ensureCanAccessJob(Long jobId, CurrentUser user) {
         JobInfo job = jobDirectory.findById(jobId)

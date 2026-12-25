@@ -22,10 +22,26 @@
         </if>
     </sql>
 
+    <!-- BRULE-01 for CV files: ${cv} is the alias of the cvs table -->
+    <sql id="cvVisibility">
+        <if test="f.restricted">
+           AND (
+                NOT EXISTS (SELECT 1 FROM applications ca WHERE ca.cv_id = ${cv}.id AND ca.is_deleted = FALSE)
+            <if test="f.createdBy != null">OR ${cv}.created_by = #{f.createdBy}</if>
+            <if test="f.jobIds != null">
+                OR EXISTS (SELECT 1 FROM applications ca
+                            WHERE ca.cv_id = ${cv}.id AND ca.is_deleted = FALSE AND ca.job_id IN
+                <foreach collection="f.jobIds" item="jobId" open="(" separator="," close=")">#{jobId}</foreach>)
+            </if>
+           )
+        </if>
+    </sql>
+
     <sql id="candidateFrom">
           FROM candidates c
           LEFT JOIN cvs cv
-                 ON cv.id = (SELECT MAX(x.id) FROM cvs x WHERE x.candidate_id = c.id AND x.is_deleted = FALSE)
+                 ON cv.id = (SELECT MAX(x.id) FROM cvs x WHERE x.candidate_id = c.id AND x.is_deleted = FALSE
+                    <include refid="cvVisibility"><property name="cv" value="x"/></include>)
          WHERE c.is_deleted = FALSE
         <include refid="visibility"/>
         <if test="f.keyword != null">
@@ -34,7 +50,8 @@
                 OR c.phone LIKE #{f.keyword} ESCAPE '\'
                 OR EXISTS (SELECT 1 FROM cvs kx
                             WHERE kx.candidate_id = c.id AND kx.is_deleted = FALSE
-                              AND LOWER(kx.content_text) LIKE #{f.keyword} ESCAPE '\')
+                              AND LOWER(kx.content_text) LIKE #{f.keyword} ESCAPE '\'
+                            <include refid="cvVisibility"><property name="cv" value="kx"/></include>)
                 <if test="f.keywordSkillIds != null">
                 OR EXISTS (SELECT 1 FROM candidate_skills ks
                             WHERE ks.candidate_id = c.id AND ks.skill_id IN
@@ -63,7 +80,10 @@
         SELECT c.id, c.full_name, c.email, c.phone, c.source, c.is_duplicate AS duplicate, c.created_at,
                cv.id AS latest_cv_id, cv.file_name AS latest_cv_file_name,
                cv.parse_status AS latest_cv_parse_status,
-               (SELECT COUNT(*) FROM applications a WHERE a.candidate_id = c.id AND a.is_deleted = FALSE)
+               (SELECT COUNT(*) FROM applications a WHERE a.candidate_id = c.id AND a.is_deleted = FALSE
+                <if test="f.restricted and f.jobIds != null">AND a.job_id IN
+                <foreach collection="f.jobIds" item="jobId" open="(" separator="," close=")">#{jobId}</foreach></if>
+                <if test="f.restricted and f.jobIds == null">AND 1 = 0</if>)
                    AS application_count
         <include refid="candidateFrom"/>
          ORDER BY ${f.orderBy}
@@ -78,6 +98,13 @@
                AND c.is_deleted = FALSE
             <include refid="visibility"/>
         )
+    </select>
+
+    <select id="findVisibleCvIds" resultType="long">
+        SELECT cv.id
+          FROM cvs cv
+         WHERE cv.candidate_id = #{candidateId} AND cv.is_deleted = FALSE
+        <include refid="cvVisibility"><property name="cv" value="cv"/></include>
     </select>
 
     <select id="findApplications" resultType="com.ats.candidate.infrastructure.persistence.view.ApplicationItemView">

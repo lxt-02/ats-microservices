@@ -70,6 +70,8 @@ public class ParseCvUseCase {
             cvRepository.save(cv);
             return;
         }
+        // PostgreSQL cannot store NUL characters, which some PDFs contain
+        text = text.replace("\0", "");
         if (text.length() > MAX_TEXT_LENGTH) {
             text = text.substring(0, MAX_TEXT_LENGTH);
         }
@@ -94,6 +96,15 @@ public class ParseCvUseCase {
                     .ifPresent(otherId -> candidate.markDuplicateOf(otherId, ACTOR, now));
         }
         candidateRepository.save(candidate);
+    }
+
+    /** MSG-CV-003 after an unexpected error, so the recruiter sees that the CV needs a manual review. */
+    @Transactional
+    public void markFailed(Long cvId) {
+        cvRepository.findById(cvId).filter(Cv::isPendingParse).ifPresent(cv -> {
+            cv.failParsing(clock.now());
+            cvRepository.save(cv);
+        });
     }
 
     private static String emailOrNull(String email) {

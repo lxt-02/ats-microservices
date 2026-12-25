@@ -32,6 +32,14 @@
          WHERE id = #{id}
     </update>
 
+    <select id="findPendingIds" resultType="long">
+        SELECT id
+          FROM cvs
+         WHERE parse_status = 'PENDING' AND updated_at &lt; #{since} AND is_deleted = FALSE
+         ORDER BY updated_at, id
+         LIMIT #{limit}
+    </select>
+
     <select id="findActiveById" resultMap="cvRecord">
         SELECT <include refid="columns"/> FROM cvs WHERE id = #{id} AND is_deleted = FALSE
     </select>

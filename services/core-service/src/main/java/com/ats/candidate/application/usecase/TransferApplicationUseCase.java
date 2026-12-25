@@ -58,9 +58,9 @@ public class TransferApplicationUseCase {
         }
 
         Instant now = clock.now();
-        String note = command.note() == null || command.note().isBlank()
-                ? "Transferred from job " + sourceJob.id() + " (" + sourceJob.title() + ") by user " + user.actor()
-                : command.note().trim();
+        String note = "Transferred from job " + sourceJob.id() + " (" + sourceJob.title() + ") by user "
+                + user.actor() + (command.note() == null || command.note().isBlank() ? ""
+                : ": " + command.note().trim());
         source.markTransferred(workflow.previousStatus(source), "Transferred to job " + target.id(), user.actor(),
                 now);
         workflow.save(source);

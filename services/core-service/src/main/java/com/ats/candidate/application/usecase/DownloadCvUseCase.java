@@ -26,7 +26,7 @@ public class DownloadCvUseCase {
 
     @Transactional(readOnly = true)
     public CvDownload execute(Long candidateId, Long cvId, CurrentUser user) {
-        accessPolicy.ensureCanView(candidateId, user);
+        accessPolicy.ensureCanViewCv(candidateId, cvId, user);
         Cv cv = candidateLoader.loadCv(candidateId, cvId);
         return new CvDownload(cv.getFileName(), cv.getFileType().name(), storage.load(cv.getStorageKey()));
     }

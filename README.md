@@ -139,7 +139,11 @@ Luồng job: `DRAFT` → submit → `PENDING_APPROVAL` (nếu cần duyệt) →
 
 CV: PDF/DOCX tối đa 5 MB (kiểm tra cả chữ ký file). File lưu ở `ATS_CV_DIRECTORY` (Docker: volume `cv-data`).
 Sau khi lưu, CV được parse ở nền: họ tên, email, SĐT, kỹ năng (khớp với danh mục skill), học vấn, kinh nghiệm
-(tiêu đề tiếng Anh hoặc tiếng Việt). Thiếu trường chính → `PARTIAL`; không đọc được → `FAILED`.
+(tiêu đề tiếng Anh hoặc tiếng Việt). Thiếu trường chính → `PARTIAL`; không đọc được → `FAILED`. CV còn `PENDING` quá
+5 phút (ví dụ service bị restart giữa chừng) được một job nền parse lại (`ats.cvs.resume-parsing-cron`).
+
+Phân quyền dữ liệu (BRULE-01): recruiter/HM chỉ thấy đơn và CV thuộc job của mình, CV do mình import và CV chưa gắn với
+đơn nào, kể cả khi ứng viên còn nộp vào job của người khác. Admin thấy tất cả.
 
 ### Pipeline tuyển dụng (BRULE-12)
 
@@ -152,7 +156,10 @@ Bất kỳ bước nào trước OFFERED → REJECTED          NEW / CV_SCREENIN
 - Không được nhảy cóc (409 `APPLICATION_R3`, kèm danh sách `allowed`). `REJECTED` / `OFFER_DECLINED` chỉ quay lại
   bằng **Reopen** (về đúng trạng thái trước đó).
 - `OFFERED` chỉ đạt được qua quyết định của Hiring Manager của job (BRULE-05): duyệt bắt buộc chọn team
-  (một `department`), từ chối bắt buộc có lý do.
+  (một `department`), từ chối bắt buộc có lý do. Ở `HM_INTERVIEW` recruiter/admin không kéo thẻ sang `REJECTED` được
+  (`APPLICATION_R10`).
+- Reopen đơn `OFFER_DECLINED` thì về `OFFERED` và giữ quyết định, team mà HM đã chọn.
+- Ghi chú đánh giá có loại `PRE_SCREEN` (mặc định) hoặc `INTERVIEW`, tối đa 2.000 ký tự.
 - Transfer (BRULE-04) chỉ trong Round 1 (`NEW`, `CV_SCREENING`) hoặc khi bị loại ở Round 1: đơn cũ thành
   `TRANSFERRED`, job đích có đơn `NEW` mới trỏ về đơn cũ (`transferredFromId`). Job đích phải đang nhận đơn và
   ứng viên chưa nộp vào đó.

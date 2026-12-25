@@ -11,6 +11,7 @@ import com.ats.candidate.domain.aggregate.JobApplication;
 import com.ats.candidate.domain.aggregate.PipelineStage;
 import com.ats.candidate.domain.enums.ApplicationStatus;
 import com.ats.candidate.domain.enums.CvFileType;
+import com.ats.candidate.domain.enums.NoteType;
 import com.ats.candidate.domain.repository.CandidateRepository;
 import com.ats.candidate.domain.repository.CvRepository;
 import com.ats.candidate.domain.repository.EvaluationNoteRepository;
@@ -111,7 +112,10 @@ public class ApplicationDirectoryService implements ApplicationDirectory {
     @Transactional
     public void addNote(Long applicationId, Long authorId, String content) {
         workflow.load(applicationId);
-        noteRepository.save(EvaluationNote.write(applicationId, authorId, content, clock.now()));
+        // The caller puts its own words in front of a comment that may already have the maximum length
+        String fitting = content != null && content.length() > EvaluationNote.MAX_LENGTH
+                ? content.substring(0, EvaluationNote.MAX_LENGTH) : content;
+        noteRepository.save(EvaluationNote.write(applicationId, authorId, NoteType.PRE_SCREEN, fitting, clock.now()));
     }
 
     @Override

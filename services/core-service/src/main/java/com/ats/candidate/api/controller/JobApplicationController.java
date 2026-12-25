@@ -157,6 +157,6 @@ public class JobApplicationController {
                                                                        @Valid @RequestBody NoteRequest request,
                                                                        CurrentUser user) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(HttpStatus.CREATED.value(),
-                addEvaluationNoteUseCase.execute(id, request.content(), user)));
+                addEvaluationNoteUseCase.execute(id, request.type(), request.content(), user)));
     }
 }

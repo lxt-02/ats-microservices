@@ -148,14 +148,17 @@ public class JobApplication {
 
     /**
      * BRULE-12 explicit Reopen: a rejected or declined application goes back to the state it had before.
-     * The HM decision is cleared.
+     * Back to the HM interview the decision is made again, so it is cleared; a declined offer that is reopened keeps
+     * the approval and its target team.
      */
     public void reopen(ApplicationStatus previousStatus, String note, String actor, Instant now) {
         if ((status != ApplicationStatus.REJECTED && status != ApplicationStatus.OFFER_DECLINED)
                 || previousStatus == null || previousStatus.isTerminal()) {
             throw CandidateRuleViolation.reopenNotAllowed(status);
         }
-        hiringDecision = null;
+        if (previousStatus != ApplicationStatus.OFFERED) {
+            hiringDecision = null;
+        }
         recordTransition(previousStatus, note, actor, now);
     }
 

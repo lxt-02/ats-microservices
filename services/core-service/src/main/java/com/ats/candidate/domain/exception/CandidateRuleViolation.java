@@ -77,6 +77,13 @@ public final class CandidateRuleViolation {
                 "Please verify your email address to see your applications.", false);
     }
 
+    /** APPLICATION_R10 (UC-03.4, BRULE-05): after the HM interview only the hiring manager rejects, with a reason. */
+    public static RuleViolationException hiringManagerDecides() {
+        return new RuleViolationException("APPLICATION_R10",
+                "After the Hiring Manager Interview only the hiring manager can approve or reject the candidate.",
+                false);
+    }
+
     /** APPLICATION_R8: transfer target must be another job that accepts applications. */
     public static RuleViolationException invalidTransferTarget() {
         return new RuleViolationException("APPLICATION_R8",

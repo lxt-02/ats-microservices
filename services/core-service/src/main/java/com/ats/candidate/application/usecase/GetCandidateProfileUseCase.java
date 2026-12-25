@@ -2,6 +2,7 @@ package com.ats.candidate.application.usecase;
 
 import com.ats.candidate.application.port.out.CandidateReadQuery;
 import com.ats.candidate.application.port.out.CandidateReadQuery.ApplicationRow;
+import com.ats.candidate.application.query.CandidateVisibility;
 import com.ats.candidate.application.response.CandidateApplicationResponse;
 import com.ats.candidate.application.response.CandidateProfileResponse;
 import com.ats.candidate.application.response.CvResponse;
@@ -22,8 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
-/** UC-02.6 / UC-03.2 View Candidate Profile. */
+/** UC-02.6 / UC-03.2 View Candidate Profile. Applications and CVs of other people's jobs are left out (BRULE-01). */
 @Service
 public class GetCandidateProfileUseCase {
 
@@ -50,14 +52,18 @@ public class GetCandidateProfileUseCase {
     @Transactional(readOnly = true)
     public CandidateProfileResponse execute(Long candidateId, CurrentUser user) {
         accessPolicy.ensureCanView(candidateId, user);
+        CandidateVisibility visibility = accessPolicy.visibilityFor(user);
         Candidate candidate = candidateLoader.load(candidateId);
 
         List<SkillRef> skills = skillCatalog.findByIds(candidate.getSkillIds()).values().stream()
                 .map(skill -> new SkillRef(skill.id(), skill.name()))
                 .sorted(Comparator.comparing(SkillRef::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
-        List<CvResponse> cvs = cvRepository.findByCandidateId(candidateId).stream().map(CvResponse::from).toList();
-        List<ApplicationRow> rows = candidateReadQuery.findApplicationsByCandidateId(candidateId);
+        Set<Long> visibleCvs = candidateReadQuery.findVisibleCvIds(candidateId, visibility);
+        List<CvResponse> cvs = cvRepository.findByCandidateId(candidateId).stream()
+                .filter(cv -> visibleCvs.contains(cv.getId())).map(CvResponse::from).toList();
+        List<ApplicationRow> rows = candidateReadQuery.findApplicationsByCandidateId(candidateId).stream()
+                .filter(row -> visibility.includesJob(row.jobId())).toList();
         Map<Long, JobInfo> jobs = jobDirectory.findByIds(rows.stream().map(ApplicationRow::jobId).toList());
         List<CandidateApplicationResponse> applications = rows.stream()
                 .map(row -> new CandidateApplicationResponse(row.id(),

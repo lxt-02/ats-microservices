@@ -8,6 +8,8 @@ import com.ats.candidate.application.service.CvImportService;
 import com.ats.job.application.contract.JobInfo;
 import com.ats.shared.exception.ApplicationException;
 import com.ats.shared.security.CurrentUser;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -21,6 +23,7 @@ import java.util.List;
 @Service
 public class ImportCandidateCvsUseCase {
 
+    private static final Logger log = LoggerFactory.getLogger(ImportCandidateCvsUseCase.class);
     public static final int MAX_FILES = 50;
 
     private final CvImportService cvImportService;
@@ -46,6 +49,11 @@ public class ImportCandidateCvsUseCase {
                 results.add(cvImportService.importOne(file, job, user.actor()));
             } catch (ApplicationException | IllegalArgumentException ex) {
                 results.add(new ImportCvsResponse.Result(file.fileName(), false, null, null, null, ex.getMessage()));
+            } catch (RuntimeException ex) {
+                // e.g. the disk is full: report this file, keep going with the others
+                log.error("Importing CV {} failed", file.fileName(), ex);
+                results.add(new ImportCvsResponse.Result(file.fileName(), false, null, null, null,
+                        "The file could not be imported. Please try again."));
             }
         }
         return ImportCvsResponse.of(results);
