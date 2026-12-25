@@ -19,6 +19,12 @@ public interface CandidateReadQuery {
 
     boolean isVisible(Long candidateId, CandidateVisibility visibility);
 
+    /**
+     * CVs of the candidate the user may open: sent with an application to one of their jobs, uploaded by them, or
+     * not attached to any application.
+     */
+    Set<Long> findVisibleCvIds(Long candidateId, CandidateVisibility visibility);
+
     Map<Long, Set<Long>> findSkillIdsByCandidateIds(Collection<Long> candidateIds);
 
     List<ApplicationRow> findApplicationsByCandidateId(Long candidateId);

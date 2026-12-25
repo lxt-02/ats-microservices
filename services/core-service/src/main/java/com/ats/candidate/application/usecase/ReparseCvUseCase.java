@@ -33,7 +33,7 @@ public class ReparseCvUseCase {
 
     @Transactional
     public CvResponse execute(Long candidateId, Long cvId, CurrentUser user) {
-        accessPolicy.ensureCanView(candidateId, user);
+        accessPolicy.ensureCanViewCv(candidateId, cvId, user);
         Cv cv = candidateLoader.loadCv(candidateId, cvId);
         cv.requestReparse(user.actor(), clock.now());
         Cv saved = cvRepository.save(cv);

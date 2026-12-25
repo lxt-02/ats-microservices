@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 /** Manual completion of a profile, e.g. after a partial parse (MSG-CV-002). */
@@ -52,7 +53,9 @@ public class UpdateCandidateProfileUseCase {
         }
         if (command.email() != null && !command.email().isBlank()) {
             String email = command.email().trim().toLowerCase(Locale.ROOT);
-            candidateRepository.findByEmail(email)
+            // An imported duplicate already shares its email; only taking over another one is refused
+            Optional.of(email).filter(value -> !value.equals(candidate.getEmail()))
+                    .flatMap(candidateRepository::findByEmail)
                     .filter(other -> !other.getId().equals(candidate.getId()))
                     .ifPresent(other -> {
                         throw new ConflictException("Another candidate already uses this email: " + email);
@@ -60,6 +63,10 @@ public class UpdateCandidateProfileUseCase {
         }
         candidate.editProfile(command.fullName(), command.email(), command.phone(), skillIds, user.actor(),
                 clock.now());
+        candidateRepository.findOtherIdByEmailOrPhone(candidate.getId(), candidate.getEmail(), candidate.getPhone())
+                .filter(otherId -> otherId < candidate.getId())
+                .ifPresentOrElse(otherId -> candidate.markDuplicateOf(otherId, user.actor(), clock.now()),
+                        () -> candidate.clearDuplicate(user.actor(), clock.now()));
         candidateRepository.save(candidate);
         return getProfile.execute(candidate.getId(), user);
     }

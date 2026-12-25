@@ -67,6 +67,11 @@ public class MyBatisCandidateReadQuery implements CandidateReadQuery {
     }
 
     @Override
+    public Set<Long> findVisibleCvIds(Long candidateId, CandidateVisibility visibility) {
+        return Set.copyOf(mapper.findVisibleCvIds(candidateId, visibilityFilter(visibility)));
+    }
+
+    @Override
     public Map<Long, Set<Long>> findSkillIdsByCandidateIds(Collection<Long> candidateIds) {
         if (candidateIds.isEmpty()) {
             return Map.of();

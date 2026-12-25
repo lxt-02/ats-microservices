@@ -6,6 +6,7 @@ import com.ats.candidate.application.service.CandidateAccessPolicy;
 import com.ats.candidate.application.service.CandidateClock;
 import com.ats.candidate.domain.aggregate.EvaluationNote;
 import com.ats.candidate.domain.aggregate.JobApplication;
+import com.ats.candidate.domain.enums.NoteType;
 import com.ats.candidate.domain.repository.EvaluationNoteRepository;
 import com.ats.shared.security.CurrentUser;
 import org.springframework.stereotype.Service;
@@ -31,11 +32,11 @@ public class AddEvaluationNoteUseCase {
     }
 
     @Transactional
-    public EvaluationNoteResponse execute(Long applicationId, String content, CurrentUser user) {
+    public EvaluationNoteResponse execute(Long applicationId, NoteType type, String content, CurrentUser user) {
         JobApplication application = workflow.load(applicationId);
         accessPolicy.ensureCanAccessJob(application.getJobId(), user);
         return EvaluationNoteResponse.from(noteRepository.save(
-                EvaluationNote.write(applicationId, user.userId(), content, clock.now())));
+                EvaluationNote.write(applicationId, user.userId(), type, content, clock.now())));
     }
 
     @Transactional(readOnly = true)

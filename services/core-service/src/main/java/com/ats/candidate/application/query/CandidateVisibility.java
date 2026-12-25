@@ -12,6 +12,10 @@ public record CandidateVisibility(boolean all, String createdBy, Set<Long> jobId
         jobIds = jobIds == null ? Set.of() : Set.copyOf(jobIds);
     }
 
+    public boolean includesJob(Long jobId) {
+        return all || jobIds.contains(jobId);
+    }
+
     public static CandidateVisibility everything() {
         return new CandidateVisibility(true, null, Set.of());
     }

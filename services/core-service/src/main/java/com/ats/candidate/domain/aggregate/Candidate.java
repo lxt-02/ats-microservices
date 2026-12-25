@@ -130,6 +130,15 @@ public class Candidate {
         touch(actor, now);
     }
 
+    /** The profile no longer shares its email or phone with an older one. */
+    public void clearDuplicate(String actor, Instant now) {
+        if (duplicate) {
+            duplicate = false;
+            duplicateOfId = null;
+            touch(actor, now);
+        }
+    }
+
     private void touch(String actor, Instant now) {
         updatedAt = now;
         updatedBy = actor;

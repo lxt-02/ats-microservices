@@ -24,10 +24,21 @@ public class CvParsingTrigger {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onCvUploaded(CvUploadedEvent event) {
+        parse(event.cvId());
+    }
+
+    /** Never throws: a CV that cannot be parsed is marked FAILED. */
+    public void parse(Long cvId) {
         try {
-            parseCvUseCase.execute(event.cvId());
+            parseCvUseCase.execute(cvId);
         } catch (RuntimeException ex) {
-            log.error("Parsing CV {} failed", event.cvId(), ex);
+            log.error("Parsing CV {} failed", cvId, ex);
+            try {
+                parseCvUseCase.markFailed(cvId);
+            } catch (RuntimeException markFailed) {
+                // Database down: the CV stays PENDING and is picked up later
+                log.error("CV {} could not be marked as failed", cvId, markFailed);
+            }
         }
     }
 }

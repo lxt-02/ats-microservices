@@ -97,7 +97,7 @@ class JobApplicationTest {
         approved.recordOfferOutcome(false, null, "5", NOW);
         assertEquals(OFFER_DECLINED, approved.getStatus());
         approved.reopen(OFFERED, null, "5", NOW);
-        assertNull(approved.getHiringDecision());
+        assertEquals(4L, approved.getHiringDecision().assignedDepartmentId());
         approved.recordOfferOutcome(true, null, "5", NOW);
         assertEquals(HIRED, approved.getStatus());
 
@@ -105,6 +105,8 @@ class JobApplicationTest {
         rejected.decideAfterHmInterview(false, 4L, "Not a culture fit", 7L, "7", NOW);
         assertEquals(REJECTED, rejected.getStatus());
         assertNull(rejected.getHiringDecision().assignedDepartmentId());
+        rejected.reopen(HM_INTERVIEW, null, "5", NOW);
+        assertNull(rejected.getHiringDecision());
     }
 
     @Test

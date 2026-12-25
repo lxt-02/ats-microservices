@@ -8,7 +8,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -17,6 +19,11 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,6 +38,7 @@ public abstract class CoreApiTest {
     protected static final long RECRUITER = 11;
     protected static final long MANAGER = 12;
     private static final String INTERNAL_TOKEN = "test-internal-token";
+    private static final AtomicInteger SEQUENCE = new AtomicInteger();
     private static final HttpServer IDENTITY = startIdentityStub();
 
     @Autowired
@@ -99,5 +107,99 @@ public abstract class CoreApiTest {
         } catch (IOException ex) {
             throw new IllegalStateException(ex);
         }
+    }
+
+    protected String recruiter() {
+        return token(RECRUITER, "RECRUITER");
+    }
+
+    protected String manager() {
+        return token(MANAGER, "HIRING_MANAGER");
+    }
+
+    /** An address no other test uses. */
+    protected static String email() {
+        return "candidate" + SEQUENCE.incrementAndGet() + "@example.com";
+    }
+
+    /** Path of a new job published by {@link #RECRUITER}. */
+    protected String publishedJob(int openings) throws Exception {
+        return publishedJob(openings, recruiter());
+    }
+
+    protected String publishedJob(int openings, String recruiter) throws Exception {
+        HttpResponse<String> created = send("POST", "/api/v1/jobs", recruiter, form(openings, null));
+        assertEquals(201, created.statusCode(), created.body());
+        String job = "/api/v1/jobs/" + number(created, "id");
+        expect(send("POST", job + "/publish", recruiter, null), "PUBLISHED");
+        return job;
+    }
+
+    protected static String form(int openings, Integer version) {
+        return """
+                {"title":"Test Job","departmentId":1,"employmentType":"FULL_TIME","positionsCount":%d,
+                 "description":"<p>Build the ATS</p>","skillIds":[1],"hiringManagerId":%d,
+                 "requiresApproval":false,"version":%s}
+                """.formatted(openings, MANAGER, version);
+    }
+
+    /** Applies on the Career Site; returns the path of the application. */
+    protected String apply(String job, String email) throws Exception {
+        HttpResponse<String> response = upload(job.replace("/api/v1/jobs", "/api/v1/public/jobs") + "/applications",
+                null, Map.of("fullName", "Test Candidate", "email", email), "cv", List.of("sample-cv.pdf"));
+        assertEquals(201, response.statusCode(), response.body());
+        return "/api/v1/applications/" + number(response, "applicationId");
+    }
+
+    /** Kanban moves by the recruiter, in order. */
+    protected void move(String application, String... stages) throws Exception {
+        for (String stage : stages) {
+            expect(send("POST", application + "/move", recruiter(), "{\"toStatus\":\"" + stage + "\"}"), stage);
+        }
+    }
+
+    /** Applies and goes through the whole pipeline up to OFFERED. */
+    protected String offered(String job, String email) throws Exception {
+        String application = apply(job, email);
+        move(application, "CV_SCREENING", "CV_PASSED", "TECHNICAL_INTERVIEW", "TECH_PASSED", "HM_INTERVIEW");
+        expect(send("POST", application + "/hm-decision", manager(), "{\"decision\":\"APPROVE\",\"teamId\":1}"),
+                "OFFERED");
+        return application;
+    }
+
+    /** multipart/form-data; the files are test resources of {@code /cv}, or any text when there is none. */
+    protected HttpResponse<String> upload(String path, String token, Map<String, String> fields, String filePart,
+                                          List<String> files) throws Exception {
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        for (Map.Entry<String, String> field : fields.entrySet()) {
+            body.writeBytes(("--ats-test\r\nContent-Disposition: form-data; name=\"" + field.getKey() + "\"\r\n\r\n"
+                    + field.getValue() + "\r\n").getBytes(StandardCharsets.UTF_8));
+        }
+        for (String file : files) {
+            body.writeBytes(("--ats-test\r\nContent-Disposition: form-data; name=\"" + filePart + "\"; filename=\""
+                    + file + "\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            try (InputStream content = CoreApiTest.class.getResourceAsStream("/cv/" + file)) {
+                body.writeBytes(content == null ? "plain text".getBytes(StandardCharsets.UTF_8)
+                        : content.readAllBytes());
+            }
+            body.writeBytes("\r\n".getBytes(StandardCharsets.UTF_8));
+        }
+        body.writeBytes("--ats-test--\r\n".getBytes(StandardCharsets.UTF_8));
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Content-Type", "multipart/form-data; boundary=ats-test")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()));
+        if (token != null) {
+            request.header("Authorization", "Bearer " + token);
+        }
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
+    /** The first number with this name in the JSON. */
+    protected static int number(HttpResponse<String> response, String field) {
+        Matcher matcher = Pattern.compile("\"" + field + "\":(\\d+)").matcher(response.body());
+        assertTrue(matcher.find(), response.body());
+        return Integer.parseInt(matcher.group(1));
     }
 }

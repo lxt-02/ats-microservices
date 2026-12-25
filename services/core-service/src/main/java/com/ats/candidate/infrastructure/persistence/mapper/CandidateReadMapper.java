@@ -27,4 +27,6 @@ public interface CandidateReadMapper {
 
     /** keyId = job id, valueId = number of applications. */
     List<IdPairView> countApplicationsByJobIds(@Param("jobIds") Collection<Long> jobIds);
+
+    List<Long> findVisibleCvIds(@Param("candidateId") Long candidateId, @Param("f") Map<String, Object> filter);
 }

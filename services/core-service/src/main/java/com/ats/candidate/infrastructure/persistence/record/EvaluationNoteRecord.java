@@ -15,6 +15,7 @@ public class EvaluationNoteRecord {
     private Long id;
     private Long applicationId;
     private Long authorId;
+    private String noteType;
     private String content;
     private Instant createdAt;
     private String createdBy;

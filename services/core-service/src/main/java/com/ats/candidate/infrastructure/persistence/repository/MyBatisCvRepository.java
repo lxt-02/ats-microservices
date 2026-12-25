@@ -7,6 +7,7 @@ import com.ats.candidate.infrastructure.persistence.mapper.CvMyBatisMapper;
 import com.ats.candidate.infrastructure.persistence.record.CvRecord;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,6 +29,11 @@ public class MyBatisCvRepository implements CvRepository {
             mapper.update(record);
         }
         return CvPersistenceConverter.toAggregate(record);
+    }
+
+    @Override
+    public List<Long> findPendingIds(Instant since, int limit) {
+        return mapper.findPendingIds(since, limit);
     }
 
     @Override
