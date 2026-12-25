@@ -6,6 +6,7 @@ import com.ats.candidate.domain.valueobject.StageTransition;
 import com.ats.candidate.infrastructure.persistence.converter.JobApplicationPersistenceConverter;
 import com.ats.candidate.infrastructure.persistence.mapper.JobApplicationMyBatisMapper;
 import com.ats.candidate.infrastructure.persistence.record.JobApplicationRecord;
+import com.ats.shared.exception.ConflictException;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -26,7 +27,10 @@ public class MyBatisJobApplicationRepository implements JobApplicationRepository
         if (record.getId() == null) {
             mapper.insert(record);
         } else {
-            mapper.update(record);
+            if (mapper.update(record) == 0) {
+                throw new ConflictException("This application was changed by someone else. Reload it and try again.");
+            }
+            record.setVersion(record.getVersion() + 1);
         }
         for (StageTransition transition : application.getNewTransitions()) {
             mapper.insertTransition(JobApplicationPersistenceConverter.toRecord(record.getId(), transition));

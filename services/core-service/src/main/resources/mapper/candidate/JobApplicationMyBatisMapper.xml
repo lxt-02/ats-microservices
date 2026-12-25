@@ -28,14 +28,16 @@
                decided_at             = #{decidedAt},
                status_changed_at      = #{statusChangedAt},
                updated_at             = #{updatedAt},
-               updated_by             = #{updatedBy}
-         WHERE id = #{id}
+               updated_by             = #{updatedBy},
+               version                = version + 1
+         WHERE id = #{id} AND version = #{version}
     </update>
 
     <select id="findActiveById" resultMap="applicationRecord">
         SELECT id, job_id, candidate_id, cv_id, status, cover_letter, source, referral_code, utm_source, utm_medium,
                utm_campaign, transferred_from_id, hm_approved, assigned_department_id, decision_comment, decided_by,
-               decided_at, applied_at, status_changed_at, created_at, updated_at, created_by, updated_by
+               decided_at, applied_at, status_changed_at, created_at, updated_at, created_by, updated_by,
+               version
           FROM applications
          WHERE id = #{id} AND is_deleted = FALSE
     </select>

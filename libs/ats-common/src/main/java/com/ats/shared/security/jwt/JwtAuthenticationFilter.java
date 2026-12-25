@@ -1,6 +1,5 @@
-package com.ats.auth.infrastructure.security;
+package com.ats.shared.security.jwt;
 
-import com.ats.auth.infrastructure.configuration.AuthSecurityProperties;
 import com.ats.shared.exception.AuthenticationFailedException;
 import com.ats.shared.security.CurrentUser;
 import com.ats.shared.web.ApiResponse;
@@ -31,13 +30,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String API_PREFIX = "/api/";
     private static final String BEARER_PREFIX = "Bearer ";
 
-    private final JwtTokenService jwtTokenService;
+    private final JwtVerifier jwtVerifier;
     private final AuthSecurityProperties properties;
     private final ObjectMapper objectMapper;
 
-    public JwtAuthenticationFilter(JwtTokenService jwtTokenService, AuthSecurityProperties properties,
+    public JwtAuthenticationFilter(JwtVerifier jwtVerifier, AuthSecurityProperties properties,
                                    ObjectMapper objectMapper) {
-        this.jwtTokenService = jwtTokenService;
+        this.jwtVerifier = jwtVerifier;
         this.properties = properties;
         this.objectMapper = objectMapper;
     }
@@ -57,7 +56,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
         try {
-            CurrentUser currentUser = jwtTokenService.verifyAccessToken(
+            CurrentUser currentUser = jwtVerifier.verifyAccessToken(
                     authorization.substring(BEARER_PREFIX.length()).trim());
             request.setAttribute(CurrentUser.REQUEST_ATTRIBUTE, currentUser);
         } catch (AuthenticationFailedException ex) {

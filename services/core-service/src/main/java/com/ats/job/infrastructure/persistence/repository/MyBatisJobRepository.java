@@ -6,6 +6,7 @@ import com.ats.job.infrastructure.persistence.converter.JobPersistenceConverter;
 import com.ats.job.infrastructure.persistence.mapper.JobMyBatisMapper;
 import com.ats.job.infrastructure.persistence.record.JobRecord;
 import com.ats.job.infrastructure.persistence.view.JobSkillView;
+import com.ats.shared.exception.ConflictException;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
@@ -31,13 +32,21 @@ public class MyBatisJobRepository implements JobRepository {
         if (record.getId() == null) {
             mapper.insert(record);
         } else {
-            mapper.update(record);
+            if (mapper.update(record) == 0) {
+                throw new ConflictException("This job was changed by someone else. Reload it and try again.");
+            }
+            record.setVersion(record.getVersion() + 1);
             mapper.deleteSkills(record.getId());
         }
         if (!job.getSkillIds().isEmpty()) {
             mapper.insertSkills(record.getId(), job.getSkillIds());
         }
         return JobPersistenceConverter.toAggregate(record, job.getSkillIds());
+    }
+
+    @Override
+    public boolean fillOpening(Long id) {
+        return mapper.fillOpening(id) == 1;
     }
 
     @Override

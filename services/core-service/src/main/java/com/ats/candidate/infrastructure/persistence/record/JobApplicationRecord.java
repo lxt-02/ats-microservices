@@ -1,5 +1,6 @@
 package com.ats.candidate.infrastructure.persistence.record;
 
+import com.ats.shared.persistence.AuditableRecord;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -10,9 +11,8 @@ import java.time.Instant;
 @Getter
 @Setter
 @NoArgsConstructor
-public class JobApplicationRecord {
+public class JobApplicationRecord extends AuditableRecord {
 
-    private Long id;
     private Long jobId;
     private Long candidateId;
     private Long cvId;
@@ -31,8 +31,5 @@ public class JobApplicationRecord {
     private Instant decidedAt;
     private Instant appliedAt;
     private Instant statusChangedAt;
-    private Instant createdAt;
-    private Instant updatedAt;
-    private String createdBy;
-    private String updatedBy;
+    private int version;
 }

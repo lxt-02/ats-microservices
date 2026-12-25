@@ -1,5 +1,6 @@
 package com.ats.candidate.infrastructure.persistence.record;
 
+import com.ats.shared.persistence.AuditableRecord;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -10,9 +11,8 @@ import java.time.Instant;
 @Getter
 @Setter
 @NoArgsConstructor
-public class CvRecord {
+public class CvRecord extends AuditableRecord {
 
-    private Long id;
     private Long candidateId;
     private String fileName;
     private String filePath;
@@ -24,8 +24,4 @@ public class CvRecord {
     private String parseMessage;
     private Instant parsedAt;
     private Instant uploadedAt;
-    private Instant createdAt;
-    private Instant updatedAt;
-    private String createdBy;
-    private String updatedBy;
 }

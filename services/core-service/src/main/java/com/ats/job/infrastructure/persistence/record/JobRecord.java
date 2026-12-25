@@ -1,5 +1,6 @@
 package com.ats.job.infrastructure.persistence.record;
 
+import com.ats.shared.persistence.SoftDeletableRecord;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -12,9 +13,8 @@ import java.time.LocalDate;
 @Getter
 @Setter
 @NoArgsConstructor
-public class JobRecord {
+public class JobRecord extends SoftDeletableRecord {
 
-    private Long id;
     private Long departmentId;
     private Long recruiterId;
     private Long hiringManagerId;
@@ -37,10 +37,6 @@ public class JobRecord {
     private String utmMedium;
     private Instant publishedAt;
     private Instant closedAt;
-    private Instant createdAt;
-    private Instant updatedAt;
-    private String createdBy;
-    private String updatedBy;
-    private boolean deleted;
-    private Instant deletedAt;
+    private int hiredCount;
+    private int version;
 }

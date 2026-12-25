@@ -40,7 +40,7 @@ class JobApplicationTest {
 
     private static JobApplication at(ApplicationStatus status) {
         return JobApplication.restore(10L, 1L, 2L, 3L, status, null, null, null, null, null, null, NOW, NOW, "x",
-                NOW, "x");
+                NOW, "x", 0);
     }
 
     private static String rule(Runnable action) {

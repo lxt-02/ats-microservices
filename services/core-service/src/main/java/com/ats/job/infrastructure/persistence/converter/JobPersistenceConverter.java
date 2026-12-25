@@ -48,6 +48,8 @@ public final class JobPersistenceConverter {
         record.setUpdatedBy(job.getUpdatedBy());
         record.setDeleted(job.isDeleted());
         record.setDeletedAt(job.getDeletedAt());
+        record.setHiredCount(job.getHiredCount());
+        record.setVersion(job.getVersion());
         return record;
     }
 
@@ -73,6 +75,7 @@ public final class JobPersistenceConverter {
         return Job.restore(record.getId(), record.getRecruiterId(), details, JobStatus.valueOf(record.getStatus()),
                 record.getApprovedBy(), record.getApprovedAt(), record.getRejectionReason(), record.getPublishedAt(),
                 record.getClosedAt(), record.getCreatedAt(), record.getUpdatedAt(), record.getCreatedBy(),
-                record.getUpdatedBy(), record.isDeleted(), record.getDeletedAt());
+                record.getUpdatedBy(), record.isDeleted(), record.getDeletedAt(),
+                record.getHiredCount(), record.getVersion());
     }
 }

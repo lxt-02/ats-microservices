@@ -1,18 +1,16 @@
 package com.ats.candidate.infrastructure.persistence.record;
 
+import com.ats.shared.persistence.SoftDeletableRecord;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-
-import java.time.Instant;
 
 /** Row of table {@code candidates}. Skills are rows of {@code candidate_skills}. */
 @Getter
 @Setter
 @NoArgsConstructor
-public class CandidateRecord {
+public class CandidateRecord extends SoftDeletableRecord {
 
-    private Long id;
     private Long userId;
     private String fullName;
     private String email;
@@ -26,10 +24,4 @@ public class CandidateRecord {
     private String utmCampaign;
     private boolean duplicate;
     private Long duplicateOfId;
-    private Instant createdAt;
-    private Instant updatedAt;
-    private String createdBy;
-    private String updatedBy;
-    private boolean deleted;
-    private Instant deletedAt;
 }

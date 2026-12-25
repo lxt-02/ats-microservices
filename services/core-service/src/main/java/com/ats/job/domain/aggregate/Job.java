@@ -42,10 +42,14 @@ public class Job {
     private String updatedBy;
     private boolean deleted;
     private Instant deletedAt;
+    /** Changed only by {@code JobRepository.fillOpening}, never by saving the job. */
+    private final int hiredCount;
+    /** Version of the row this copy was read from (optimistic locking). */
+    private final int version;
 
     private Job(Long id, Long recruiterId, JobDetails details, JobStatus status, Long approvedBy, Instant approvedAt,
                 String rejectionReason, Instant publishedAt, Instant closedAt, Instant createdAt, Instant updatedAt,
-                String createdBy, String updatedBy, boolean deleted, Instant deletedAt) {
+                String createdBy, String updatedBy, boolean deleted, Instant deletedAt, int hiredCount, int version) {
         this.id = id;
         this.recruiterId = Objects.requireNonNull(recruiterId, "Recruiter is required");
         this.details = Objects.requireNonNull(details, "Job details are required");
@@ -61,29 +65,38 @@ public class Job {
         this.updatedBy = updatedBy;
         this.deleted = deleted;
         this.deletedAt = deletedAt;
+        this.hiredCount = hiredCount;
+        this.version = version;
     }
 
     /** "Save Draft": only the title is required; other values are validated when present. */
     public static Job createDraft(JobDetails details, Long recruiterId, String actor, LocalDate today, Instant now) {
         validateDraft(details, today);
         return new Job(null, recruiterId, details, JobStatus.DRAFT, null, null, null, null, null, now, now,
-                actor, actor, false, null);
+                actor, actor, false, null, 0, 0);
     }
 
     public static Job restore(Long id, Long recruiterId, JobDetails details, JobStatus status, Long approvedBy,
                               Instant approvedAt, String rejectionReason, Instant publishedAt, Instant closedAt,
                               Instant createdAt, Instant updatedAt, String createdBy, String updatedBy,
-                              boolean deleted, Instant deletedAt) {
+                              boolean deleted, Instant deletedAt, int hiredCount, int version) {
         return new Job(id, recruiterId, details, status, approvedBy, approvedAt, rejectionReason, publishedAt,
-                closedAt, createdAt, updatedAt, createdBy, updatedBy, deleted, deletedAt);
+                closedAt, createdAt, updatedAt, createdBy, updatedBy, deleted, deletedAt, hiredCount,
+                version);
     }
 
-    /** Edit the requisition. Closed jobs cannot be edited; published jobs keep their critical fields (BRULE-13). */
+    /**
+     * Edit the requisition. Closed jobs cannot be edited; published jobs keep their critical fields (BRULE-13).
+     * Openings cannot go below the hires; a published job whose openings are now all filled closes (BRULE-18).
+     */
     public void revise(JobDetails newDetails, String actor, LocalDate today, Instant now) {
         if (status == JobStatus.CLOSED) {
             throw JobRuleViolation.actionNotAllowed("edit", status);
         }
         validateDraft(newDetails, today);
+        if (newDetails.positionsCount() < hiredCount) {
+            throw JobRuleViolation.openingsBelowHires(hiredCount);
+        }
         boolean criticalChanged = !Objects.equals(details.title(), newDetails.title())
                 || !Objects.equals(details.departmentId(), newDetails.departmentId())
                 || details.employmentType() != newDetails.employmentType();
@@ -98,6 +111,9 @@ public class Job {
         }
         this.details = newDetails;
         touch(actor, now);
+        if (status == JobStatus.PUBLISHED) {
+            closeIfFilled(actor, now);
+        }
     }
 
     /** "Save & Submit": validates every required field, then waits for the Hiring Manager when needed. */
@@ -141,6 +157,9 @@ public class Job {
         if (details.requiresApproval() && approvedAt == null) {
             throw JobRuleViolation.approvalRequired();
         }
+        if (isFilled()) {
+            throw JobRuleViolation.noFreeOpening(details.positionsCount());
+        }
         status = JobStatus.PUBLISHED;
         publishedAt = now;
         closedAt = null;
@@ -174,6 +193,19 @@ public class Job {
         return false;
     }
 
+    /** BRULE-18: the job closes when its last opening is filled. Returns true when closed. */
+    public boolean closeIfFilled(String actor, Instant now) {
+        if (status == JobStatus.CLOSED || !isFilled()) {
+            return false;
+        }
+        close(actor, now);
+        return true;
+    }
+
+    public boolean isFilled() {
+        return hiredCount >= details.positionsCount();
+    }
+
     /** A reopened job goes back to Draft and must be published again. */
     public void reopen(String actor, Instant now) {
         requireStatus("reopen", JobStatus.CLOSED);
@@ -200,7 +232,7 @@ public class Job {
 
     /** Complete, approved when needed, and still a draft. */
     public boolean isReadyToPublish(LocalDate today) {
-        return status == JobStatus.DRAFT && missingFields(details).isEmpty()
+        return status == JobStatus.DRAFT && !isFilled() && missingFields(details).isEmpty()
                 && (details.deadline() == null || !details.deadline().isBefore(today))
                 && (!details.requiresApproval() || approvedAt != null);
     }
@@ -355,5 +387,13 @@ public class Job {
 
     public Instant getDeletedAt() {
         return deletedAt;
+    }
+
+    public int getHiredCount() {
+        return hiredCount;
+    }
+
+    public int getVersion() {
+        return version;
     }
 }
