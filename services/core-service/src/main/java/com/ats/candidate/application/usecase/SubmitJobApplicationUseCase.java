@@ -16,6 +16,7 @@ import com.ats.candidate.domain.valueobject.CvFile;
 import com.ats.candidate.domain.valueobject.UtmTracking;
 import com.ats.job.application.contract.JobDirectory;
 import com.ats.job.application.contract.JobInfo;
+import com.ats.privacy.application.contract.PrivacyConsents;
 import com.ats.shared.exception.ResourceNotFoundException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
@@ -39,16 +40,19 @@ public class SubmitJobApplicationUseCase {
     private final CandidateRepository candidateRepository;
     private final JobApplicationRepository applicationRepository;
     private final CvIntakeService cvIntake;
+    private final PrivacyConsents consents;
     private final ApplicationEventPublisher events;
     private final CandidateClock clock;
 
     public SubmitJobApplicationUseCase(JobDirectory jobDirectory, CandidateRepository candidateRepository,
                                        JobApplicationRepository applicationRepository, CvIntakeService cvIntake,
-                                       ApplicationEventPublisher events, CandidateClock clock) {
+                                       PrivacyConsents consents, ApplicationEventPublisher events,
+                                       CandidateClock clock) {
         this.jobDirectory = jobDirectory;
         this.candidateRepository = candidateRepository;
         this.applicationRepository = applicationRepository;
         this.cvIntake = cvIntake;
+        this.consents = consents;
         this.events = events;
         this.clock = clock;
     }
@@ -61,6 +65,7 @@ public class SubmitJobApplicationUseCase {
         if (!job.acceptingApplications()) {
             throw CandidateRuleViolation.jobNotAcceptingApplications(job.id());
         }
+        consents.ensureAgreed(command.privacyConsent(), command.privacyNoticeVersion());
         if (command.cv() == null) {
             throw CandidateRuleViolation.cvRequired();
         }
@@ -98,6 +103,7 @@ public class SubmitJobApplicationUseCase {
         }
 
         String code = JobApplication.code(application.getId(), application.getAppliedAt(), clock.zone());
+        consents.record(candidate.getId(), command.talentPoolConsent(), ACTOR, now);
         events.publishEvent(new ApplicationSubmittedEvent(application.getId(), code, job.id(), job.title(),
                 candidate.getId(), candidate.getFullName(), candidate.getEmail(), application.getAppliedAt()));
         return new SubmittedApplicationResponse(application.getId(), code, job.id(), job.title(),

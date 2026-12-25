@@ -22,6 +22,9 @@ public interface OfferRepository {
     /** Every version, newest first. */
     List<Offer> findByApplicationId(Long applicationId);
 
+    /** BRULE-28: every free text about the candidate. */
+    void eraseNotes(Long applicationId);
+
     /** Offers waiting for this user's decision, oldest first. */
     List<Offer> findWaitingFor(Long approverUserId);
 

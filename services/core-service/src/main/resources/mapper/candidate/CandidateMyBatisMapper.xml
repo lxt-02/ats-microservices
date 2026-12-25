@@ -37,7 +37,7 @@
                updated_by      = #{updatedBy},
                is_deleted      = #{deleted},
                deleted_at      = #{deletedAt}
-         WHERE id = #{id}
+         WHERE id = #{id} AND erased_at IS NULL
     </update>
 
     <select id="findActiveById" resultMap="candidateRecord">

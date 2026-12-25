@@ -48,6 +48,12 @@ public interface OfferMyBatisMapper {
 
     OfferLinkRecord findLink(@Param("hash") String hash);
 
+    int eraseNotes(@Param("applicationId") Long applicationId);
+
+    int eraseApprovalComments(@Param("applicationId") Long applicationId);
+
+    int eraseTransitionNotes(@Param("applicationId") Long applicationId);
+
     OfferPolicyRecord findPolicy();
 
     OfferPolicyRecord lockPolicy();

@@ -10,10 +10,10 @@ public final class ImportCvsRequest {
     private ImportCvsRequest() {
     }
 
-    public static ImportCvsCommand toCommand(List<MultipartFile> files, Long jobId) {
+    public static ImportCvsCommand toCommand(List<MultipartFile> files, Long jobId, boolean candidatesAgreed) {
         return new ImportCvsCommand(files == null ? List.of() : files.stream()
                 .filter(file -> file != null && !file.isEmpty())
                 .map(SubmitApplicationRequest::toUploadedFile)
-                .toList(), jobId);
+                .toList(), jobId, candidatesAgreed);
     }
 }

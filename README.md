@@ -30,7 +30,8 @@ applicant-tracking-system/
 │   ├── core-service/          # :8082  modular monolith, DB ats_core, gồm các module:
 │   │                          #   job (job, skill, Career Site) · candidate (candidate, CV, pipeline)
 │   │                          #   interview (interview, mẫu Interview Notes) · offer (offer, duyệt offer)
-│   │                          #   sla (giới hạn thời gian từng vòng) · reporting (báo cáo)
+│   │                          #   sla (giới hạn thời gian từng vòng) ·
+│   │                          #   privacy (dữ liệu cá nhân) · reporting (báo cáo)
 │   └── notification-service/  # :8083  email, mẫu email, email log   DB ats_notification
 ├── tests/system-tests/        # các test luồng xuyên service cũ (chưa chạy được, xem TODO)
 └── infras/                    # postgres (tạo 3 database), prometheus, grafana
@@ -103,14 +104,14 @@ Phân quyền 2 lớp:
 |---|---|---|
 | GET | `/api/v1/public/jobs?keyword=&departmentId=&location=&employmentType=&sort=MOST_RECENT&page=&size=` | Công khai |
 | GET | `/api/v1/public/jobs/{id}`, `/api/v1/public/jobs/filters` | Công khai |
-| POST | `/api/v1/public/jobs/{id}/applications` (multipart: fullName, email, phone, cv, coverLetter, source, referralCode, utm*) | Công khai |
+| POST | `/api/v1/public/jobs/{id}/applications` (multipart: fullName, email, phone, cv, coverLetter, source, referralCode, utm*, privacyConsent bắt buộc, privacyNoticeVersion, talentPoolConsent) | Công khai |
 | GET/POST | `/api/v1/jobs`, `/api/v1/jobs/stats`, `/api/v1/jobs/{id}` (GET/PUT/DELETE) | Recruiter, Admin (HM xem) |
 | POST | `/api/v1/jobs/{id}/submit` `publish` `unpublish` `close` `reopen`, `/api/v1/jobs/bulk-actions` | Recruiter, Admin |
 | POST | `/api/v1/jobs/{id}/approve`, `/api/v1/jobs/{id}/reject` | Hiring Manager của job |
 | GET/POST | `/api/v1/skills` | Đọc: nội bộ; tạo: Admin |
 | GET | `/api/v1/candidates?keyword=&skillIds=&jobId=&source=&parseStatus=&duplicate=` | Recruiter, Admin |
 | GET/PUT | `/api/v1/candidates/{id}` | Recruiter, Admin (HM xem) |
-| POST | `/api/v1/candidates/import` (multipart `files`, `jobId` tuỳ chọn) | Recruiter, Admin |
+| POST | `/api/v1/candidates/import` (multipart `files`, `candidatesAgreed=true`, `jobId` tuỳ chọn) | Recruiter, Admin |
 | GET/POST | `/api/v1/candidates/{id}/cvs/{cvId}/file`, `.../parse` | Recruiter, Admin (HM tải) |
 | GET | `/api/v1/applications?jobId=`, `/api/v1/applications/{id}` (lịch sử chuyển trạng thái, ghi chú, nút được phép) | Recruiter/HM của job, Admin |
 | POST | `/api/v1/applications/{id}/move` `{toStatus, note}` — kéo thả Kanban, sàng lọc CV, vòng phỏng vấn | Recruiter, Admin |
@@ -137,6 +138,12 @@ Phân quyền 2 lớp:
 | GET | `/api/v1/overdue-applications?page=&size=`, `/alerts` | Recruiter, Hiring Manager, Admin (theo job được giao) |
 | GET/PUT | `/api/v1/stage-time-limits` | Admin |
 | GET | `/internal/sla-alerts/{id}/email` | notification-service (`X-Internal-Token`) |
+| GET | `/api/v1/public/privacy-notice` | Công khai |
+| POST | `/api/v1/public/personal-data/links` `{email}` | Công khai (gửi link về email) |
+| GET/POST | `/api/v1/public/personal-data/{token}`, POST `/export` (ZIP), `/withdraw-talent-pool`, `/erase` | Ứng viên qua link email |
+| GET/POST | `/api/v1/privacy/requests?all=`, POST `/{id}/retry`, `/close`, `/refuse` `{reason}` | Admin |
+| GET/PUT/POST | `/api/v1/privacy/settings`, `/api/v1/privacy/notices` | Admin |
+| GET/POST | `/internal/privacy-links/{id}/email`, `/internal/privacy-requests/{id}`, `/confirmations/{NOTIFICATION\|IDENTITY}`, `/last-email`, `/last-email/sent` | notification-service, identity-service (`X-Internal-Token`) |
 | GET/POST/PUT | `/api/v1/interview-templates`, GET `/{id}/file` | Đọc/tải: Recruiter; tạo/sửa: Admin |
 | POST | `/api/v1/notifications/interview-results` `{interviewIds}`, `/decisions` `{applicationIds, decision, message}` | Recruiter của job, Admin |
 | POST | `/api/v1/notifications/hm-profile-share` `{applicationId, message}` | Recruiter của job, Admin |
@@ -255,6 +262,20 @@ DRAFT → PENDING_APPROVAL → APPROVED → SENT → ACCEPTED / DECLINED / EXPIR
 - Đơn có từ trước migration V013 chỉ có đồng hồ từ lần chuyển vòng tiếp theo.
 - Ngày nghỉ trong lịch này cũng không được tự chọn khi xem trước khung giờ phỏng vấn.
 
+### Dữ liệu cá nhân (UC-01.14, UC-04.9, BRULE-26 – 29)
+
+- **Form nộp đơn phải gửi `privacyConsent=true`**, nếu không nhận 400 (`PRIVACY_R1`); đồng ý lưu hồ sơ cho job khác
+  (`talentPoolConsent`) là tuỳ chọn. Thông báo đổi phiên bản trong lúc điền form → 409 (`PRIVACY_R2`). Recruiter import CV
+  phải xác nhận ứng viên đã đồng ý (`candidatesAgreed=true`).
+- Ứng viên nhập email để nhận link (24 giờ, dùng cho một lựa chọn, chỉ lưu hash). Email lạ cũng nhận cùng câu trả lời.
+- Xoá: đóng offer (trả lại chỗ tuyển) và đơn đang mở mà không gửi thư từ chối, xoá tên, liên hệ, kỹ năng, CV, ghi chú, nhận xét,
+  file; giữ ngày, vòng và kết quả cho báo cáo. Yêu cầu chỉ `COMPLETED` khi cả ba service đã xác nhận; hỏi lại mỗi giờ, quá 24 giờ
+  thì báo Admin một lần. Người đã được tuyển thì Admin đóng hoặc từ chối yêu cầu.
+- Hết hạn lưu (chạy 02:00 mỗi đêm, `ats.privacy.retention-cron`): 30 ngày sau khi đơn cuối đóng, 12 tháng nếu đồng ý lưu hồ sơ.
+  Thời hạn không bắt đầu trước lúc chạy migration V014, nên ứng viên cũ không bị xoá ngay đêm đầu.
+- **notification-service và identity-service chưa nối** (xem TODO): core-service xoá phần của mình ngay, nhưng yêu cầu còn ở
+  `IN_PROGRESS` và email có link chưa được gửi.
+
 ### Tài khoản ứng viên (UC-01.7 – 01.10)
 
 - Đăng ký bằng họ tên, email, mật khẩu (≥ 8 ký tự, có chữ hoa, số, ký tự đặc biệt; BCrypt cost 12) → đăng nhập ngay
@@ -343,6 +364,8 @@ Các test dưới đây nằm ở `tests/system-tests` (profile `system-tests`),
   hạn của thư mời, nhắc lịch.
 - `StageTimeLimitIntegrationTest` (trong core-service, chạy được): cảnh báo từng mức, nhiều instance cùng kiểm tra, đồng hồ đi theo
   lịch phỏng vấn, đổi cài đặt.
+- `PrivacyIntegrationTest` (trong core-service, chạy được): link một lần, tải dữ liệu, xoá khi đang có offer, service khác bị tắt,
+  người đã được tuyển, hết hạn lưu, đồng ý khi nộp đơn và import.
 - `OfferFlowIntegrationTest` (trong core-service, chạy được): duyệt 1 và 2 cấp, từ chối, revise, rút offer, trả lời qua link,
   hết hạn, nhắc duyệt, phân quyền xem lương, cùng lúc nhận và rút offer.
 - Unit test: chỉ số báo cáo, LinkedIn login, quy tắc mật khẩu/khoá/link 1 lần, Google login, refresh token, JWT, trạng thái Job, lọc HTML, kiểm tra file CV, đọc PDF/DOCX, trích xuất CV,

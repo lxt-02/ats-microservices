@@ -55,11 +55,13 @@ public class LocalInterviewFileStorage implements InterviewFileStorage {
     }
 
     @Override
-    public void delete(String key) {
+    public boolean delete(String key) {
         try {
             Files.deleteIfExists(resolve(key));
+            return true;
         } catch (IOException ex) {
             log.warn("Could not delete interview file {}", key, ex);
+            return false;
         }
     }
 

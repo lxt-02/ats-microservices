@@ -14,6 +14,7 @@ public interface CandidateMyBatisMapper {
 
     int insert(CandidateRecord record);
 
+    /** 0 rows when the candidate has been erased. */
     int update(CandidateRecord record);
 
     Optional<CandidateRecord> findActiveById(@Param("id") Long id);

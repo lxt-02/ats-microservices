@@ -8,5 +8,6 @@ public interface InterviewFileStorage {
 
     byte[] load(String key);
 
-    void delete(String key);
+    /** False when the file could not be deleted. */
+    boolean delete(String key);
 }

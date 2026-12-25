@@ -14,6 +14,9 @@ public record SubmitApplicationCommand(
         String referralCode,
         String utmSource,
         String utmMedium,
-        String utmCampaign
+        String utmCampaign,
+        boolean privacyConsent,
+        String privacyNoticeVersion,
+        boolean talentPoolConsent
 ) {
 }

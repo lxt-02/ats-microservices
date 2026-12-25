@@ -131,6 +131,22 @@
         SELECT offer_id, approval_id FROM offer_links WHERE token_hash = #{hash}
     </select>
 
+    <update id="eraseNotes">
+        UPDATE offers
+           SET candidate_notes = NULL, internal_notes = NULL, close_reason = NULL, version = version + 1
+         WHERE application_id = #{applicationId}
+    </update>
+
+    <update id="eraseApprovalComments">
+        UPDATE offer_approvals SET decision_comment = NULL
+         WHERE offer_id IN (SELECT id FROM offers WHERE application_id = #{applicationId})
+    </update>
+
+    <update id="eraseTransitionNotes">
+        UPDATE offer_transitions SET note = NULL
+         WHERE offer_id IN (SELECT id FROM offers WHERE application_id = #{applicationId})
+    </update>
+
     <select id="findPolicy" resultType="com.ats.offer.infrastructure.persistence.record.OfferPolicyRecord">
         SELECT hr_director_email, default_validity_days FROM offer_policy WHERE id = 1
     </select>

@@ -33,8 +33,8 @@ class CandidateFlowIntegrationTest extends CoreApiTest {
     @Test
     void importsTheGoodFilesReportsTheBadOnesAndParses() throws Exception {
         String job = publishedJob(1);
-        HttpResponse<String> response = upload("/api/v1/candidates/import", recruiter(), Map.of("jobId", id(job)),
-                "files", List.of("sample-cv.pdf", "notes.txt", "sample-cv.docx"));
+        HttpResponse<String> response = upload("/api/v1/candidates/import", recruiter(),
+                Map.of("jobId", id(job), "candidatesAgreed", "true"), "files", List.of("sample-cv.pdf", "notes.txt", "sample-cv.docx"));
         assertEquals(200, response.statusCode(), response.body());
         assertEquals(2, number(response, "imported"));
         assertEquals(1, number(response, "failed"));
@@ -220,7 +220,8 @@ class CandidateFlowIntegrationTest extends CoreApiTest {
     }
 
     private int importPdf() throws Exception {
-        HttpResponse<String> response = upload("/api/v1/candidates/import", recruiter(), Map.of(), "files",
+        HttpResponse<String> response = upload("/api/v1/candidates/import", recruiter(),
+                Map.of("candidatesAgreed", "true"), "files",
                 List.of("sample-cv.pdf"));
         awaitParsed(number(response, "cvId"));
         return number(response, "candidateId");

@@ -116,4 +116,21 @@
     <select id="findPlannedAt" resultType="java.time.Instant">
         SELECT planned_at FROM interviews WHERE id = #{id}
     </select>
+
+    <!-- BRULE-28: date, round and result stay for the reports -->
+    <update id="eraseTexts">
+        UPDATE interviews
+           SET comments = NULL, notes_file_name = NULL, cancel_reason = NULL, updated_at = #{now}, updated_by = 'privacy'
+         WHERE candidate_id = #{candidateId}
+    </update>
+
+    <select id="findWithFile" resultType="com.ats.interview.infrastructure.persistence.record.InterviewRecord">
+        SELECT <include refid="columns"/>
+          FROM interviews
+         WHERE candidate_id = #{candidateId} AND notes_file_key IS NOT NULL
+    </select>
+
+    <update id="forgetFile">
+        UPDATE interviews SET notes_file_key = NULL WHERE id = #{id}
+    </update>
 </mapper>

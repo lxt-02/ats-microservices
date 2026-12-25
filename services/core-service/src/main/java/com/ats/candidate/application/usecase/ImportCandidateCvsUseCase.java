@@ -6,6 +6,7 @@ import com.ats.candidate.application.response.ImportCvsResponse;
 import com.ats.candidate.application.service.CandidateAccessPolicy;
 import com.ats.candidate.application.service.CvImportService;
 import com.ats.job.application.contract.JobInfo;
+import com.ats.privacy.application.contract.PrivacyConsents;
 import com.ats.shared.exception.ApplicationException;
 import com.ats.shared.security.CurrentUser;
 import org.slf4j.Logger;
@@ -28,10 +29,13 @@ public class ImportCandidateCvsUseCase {
 
     private final CvImportService cvImportService;
     private final CandidateAccessPolicy accessPolicy;
+    private final PrivacyConsents consents;
 
-    public ImportCandidateCvsUseCase(CvImportService cvImportService, CandidateAccessPolicy accessPolicy) {
+    public ImportCandidateCvsUseCase(CvImportService cvImportService, CandidateAccessPolicy accessPolicy,
+                                     PrivacyConsents consents) {
         this.cvImportService = cvImportService;
         this.accessPolicy = accessPolicy;
+        this.consents = consents;
     }
 
     public ImportCvsResponse execute(ImportCvsCommand command, CurrentUser user) {
@@ -41,6 +45,7 @@ public class ImportCandidateCvsUseCase {
         if (command.files().size() > MAX_FILES) {
             throw new IllegalArgumentException("At most " + MAX_FILES + " files per import");
         }
+        consents.ensureAgreed(command.candidatesAgreed(), null);
         JobInfo job = command.jobId() == null ? null : accessPolicy.ensureCanAccessJob(command.jobId(), user);
 
         List<ImportCvsResponse.Result> results = new ArrayList<>();

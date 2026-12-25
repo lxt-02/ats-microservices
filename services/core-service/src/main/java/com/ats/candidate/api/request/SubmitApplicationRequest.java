@@ -13,7 +13,11 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 
-/** multipart/form-data of the Career Site application form (SCR-CS-002). Messages follow MSG-VAL-xxx. */
+/**
+ * multipart/form-data of the Career Site application form (SCR-CS-002). Messages follow MSG-VAL-xxx.
+ * {@code privacyConsent} is mandatory, {@code talentPoolConsent} is not (BRULE-26); {@code privacyNoticeVersion} is the
+ * version that was shown.
+ */
 public record SubmitApplicationRequest(
         @NotBlank(message = "This field is required.")
         @Size(min = 2, max = 100, message = "Full name must be 2-100 characters")
@@ -33,13 +37,17 @@ public record SubmitApplicationRequest(
         String referralCode,
         @Size(max = 150) String utmSource,
         @Size(max = 150) String utmMedium,
-        @Size(max = 255) String utmCampaign
+        @Size(max = 255) String utmCampaign,
+        Boolean privacyConsent,
+        String privacyNoticeVersion,
+        Boolean talentPoolConsent
 ) {
 
     public SubmitApplicationCommand toCommand(Long jobId) {
         return new SubmitApplicationCommand(jobId, fullName, email, phone == null || phone.isBlank() ? null : phone,
                 toUploadedFile(cv), coverLetter, source == ApplicationSource.IMPORT ? null : source, referralCode,
-                utmSource, utmMedium, utmCampaign);
+                utmSource, utmMedium, utmCampaign, Boolean.TRUE.equals(privacyConsent), privacyNoticeVersion,
+                Boolean.TRUE.equals(talentPoolConsent));
     }
 
     static UploadedFile toUploadedFile(MultipartFile file) {

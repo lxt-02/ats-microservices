@@ -115,6 +115,15 @@ public class JobApplication {
         changeStatus(approve ? ApplicationStatus.OFFERED : ApplicationStatus.REJECTED, cleanComment, actor, now);
     }
 
+    /** BRULE-28: an open application ends in any stage when the candidate's data is erased. False when it had ended. */
+    public boolean closeForErasure(String actor, Instant now) {
+        if (status.isTerminal()) {
+            return false;
+        }
+        recordTransition(ApplicationStatus.REJECTED, null, actor, now);
+        return true;
+    }
+
     /** UC-02.18 Update Offer Status. */
     public void recordOfferOutcome(boolean accepted, String note, String actor, Instant now) {
         changeStatus(accepted ? ApplicationStatus.HIRED : ApplicationStatus.OFFER_DECLINED, note, actor, now);
