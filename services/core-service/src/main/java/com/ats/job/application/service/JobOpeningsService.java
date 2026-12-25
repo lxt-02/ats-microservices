@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** BRULE-18. MANDATORY: the opening and the hire are saved together or not at all. */
+/** BRULE-18. MANDATORY: the opening and the offer or hire are saved together or not at all. */
 @Service
 public class JobOpeningsService implements JobOpenings {
 
@@ -24,13 +24,28 @@ public class JobOpeningsService implements JobOpenings {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public void reserveOpening(Long jobId) {
+        if (!jobRepository.reserveOpening(jobId)) {
+            throw JobRuleViolation.noFreeOpening(jobLoader.load(jobId).getDetails().positionsCount());
+        }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void releaseOpening(Long jobId) {
+        if (!jobRepository.releaseOpening(jobId)) {
+            throw new IllegalStateException("Job " + jobId + " has no reserved opening to release");
+        }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void fillOpening(Long jobId, String actor) {
-        boolean filled = jobRepository.fillOpening(jobId);
+        if (!jobRepository.fillOpening(jobId)) {
+            throw new IllegalStateException("Job " + jobId + " has no reserved opening to fill");
+        }
         // Loaded after the update: the row is locked by this transaction, so the counters are current
         Job job = jobLoader.load(jobId);
-        if (!filled) {
-            throw JobRuleViolation.noFreeOpening(job.getDetails().positionsCount());
-        }
         if (job.closeIfFilled(actor, clock.now())) {
             jobRepository.save(job);
         }

@@ -153,7 +153,7 @@ class JobTest {
 
     private static Job published(int openings, int hired) {
         return Job.restore(1L, 5L, withOpenings(openings), JobStatus.PUBLISHED, 7L, NOW, null, NOW, null, NOW, NOW,
-                "5", "5", false, null, hired, 3);
+                "5", "5", false, null, hired, 0, 3);
     }
 
     private static JobDetails withOpenings(int openings) {

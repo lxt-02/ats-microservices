@@ -42,14 +42,16 @@ public class Job {
     private String updatedBy;
     private boolean deleted;
     private Instant deletedAt;
-    /** Changed only by {@code JobRepository.fillOpening}, never by saving the job. */
+    /** Hires and sent offers (BRULE-18). Changed only by the opening methods of {@code JobRepository}. */
     private final int hiredCount;
+    private final int reservedCount;
     /** Version of the row this copy was read from (optimistic locking). */
     private final int version;
 
     private Job(Long id, Long recruiterId, JobDetails details, JobStatus status, Long approvedBy, Instant approvedAt,
                 String rejectionReason, Instant publishedAt, Instant closedAt, Instant createdAt, Instant updatedAt,
-                String createdBy, String updatedBy, boolean deleted, Instant deletedAt, int hiredCount, int version) {
+                String createdBy, String updatedBy, boolean deleted, Instant deletedAt, int hiredCount,
+                int reservedCount, int version) {
         this.id = id;
         this.recruiterId = Objects.requireNonNull(recruiterId, "Recruiter is required");
         this.details = Objects.requireNonNull(details, "Job details are required");
@@ -66,6 +68,7 @@ public class Job {
         this.deleted = deleted;
         this.deletedAt = deletedAt;
         this.hiredCount = hiredCount;
+        this.reservedCount = reservedCount;
         this.version = version;
     }
 
@@ -73,29 +76,29 @@ public class Job {
     public static Job createDraft(JobDetails details, Long recruiterId, String actor, LocalDate today, Instant now) {
         validateDraft(details, today);
         return new Job(null, recruiterId, details, JobStatus.DRAFT, null, null, null, null, null, now, now,
-                actor, actor, false, null, 0, 0);
+                actor, actor, false, null, 0, 0, 0);
     }
 
     public static Job restore(Long id, Long recruiterId, JobDetails details, JobStatus status, Long approvedBy,
                               Instant approvedAt, String rejectionReason, Instant publishedAt, Instant closedAt,
                               Instant createdAt, Instant updatedAt, String createdBy, String updatedBy,
-                              boolean deleted, Instant deletedAt, int hiredCount, int version) {
+                              boolean deleted, Instant deletedAt, int hiredCount, int reservedCount, int version) {
         return new Job(id, recruiterId, details, status, approvedBy, approvedAt, rejectionReason, publishedAt,
                 closedAt, createdAt, updatedAt, createdBy, updatedBy, deleted, deletedAt, hiredCount,
-                version);
+                reservedCount, version);
     }
 
     /**
      * Edit the requisition. Closed jobs cannot be edited; published jobs keep their critical fields (BRULE-13).
-     * Openings cannot go below the hires; a published job whose openings are now all filled closes (BRULE-18).
+     * Openings cannot go below the hires and sent offers; a published job whose openings are now all filled closes (BRULE-18).
      */
     public void revise(JobDetails newDetails, String actor, LocalDate today, Instant now) {
         if (status == JobStatus.CLOSED) {
             throw JobRuleViolation.actionNotAllowed("edit", status);
         }
         validateDraft(newDetails, today);
-        if (newDetails.positionsCount() < hiredCount) {
-            throw JobRuleViolation.openingsBelowHires(hiredCount);
+        if (newDetails.positionsCount() < hiredCount + reservedCount) {
+            throw JobRuleViolation.openingsBelowTaken(hiredCount, reservedCount);
         }
         boolean criticalChanged = !Objects.equals(details.title(), newDetails.title())
                 || !Objects.equals(details.departmentId(), newDetails.departmentId())
@@ -391,6 +394,10 @@ public class Job {
 
     public int getHiredCount() {
         return hiredCount;
+    }
+
+    public int getReservedCount() {
+        return reservedCount;
     }
 
     public int getVersion() {

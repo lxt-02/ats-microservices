@@ -17,6 +17,7 @@ import com.ats.candidate.domain.repository.CvRepository;
 import com.ats.candidate.domain.repository.EvaluationNoteRepository;
 import com.ats.candidate.domain.repository.JobApplicationRepository;
 import com.ats.candidate.domain.repository.PipelineStageRepository;
+import com.ats.candidate.domain.valueobject.HiringDecision;
 import com.ats.candidate.domain.valueobject.ParsedCvData;
 import com.ats.job.application.contract.SkillCatalog;
 import com.ats.job.application.contract.SkillInfo;
@@ -82,6 +83,13 @@ public class ApplicationDirectoryService implements ApplicationDirectory {
                     result.put(id, toInfo(application, stageNames)));
         }
         return result;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Long> findAssignedTeam(Long applicationId) {
+        return applicationRepository.findById(applicationId).map(JobApplication::getHiringDecision)
+                .map(HiringDecision::assignedDepartmentId);
     }
 
     @Override

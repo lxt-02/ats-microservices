@@ -8,6 +8,7 @@ import com.ats.candidate.application.service.CandidateClock;
 import com.ats.candidate.domain.aggregate.JobApplication;
 import com.ats.candidate.domain.enums.ApplicationStatus;
 import com.ats.candidate.domain.exception.CandidateRuleViolation;
+import com.ats.offer.application.contract.OfferOutcomes;
 import com.ats.shared.security.CurrentUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,13 +30,16 @@ public class MoveApplicationUseCase {
     private final ApplicationWorkflow workflow;
     private final CandidateAccessPolicy accessPolicy;
     private final GetApplicationDetailUseCase detail;
+    private final OfferOutcomes offerOutcomes;
     private final CandidateClock clock;
 
     public MoveApplicationUseCase(ApplicationWorkflow workflow, CandidateAccessPolicy accessPolicy,
-                                  GetApplicationDetailUseCase detail, CandidateClock clock) {
+                                  GetApplicationDetailUseCase detail, OfferOutcomes offerOutcomes,
+                                  CandidateClock clock) {
         this.workflow = workflow;
         this.accessPolicy = accessPolicy;
         this.detail = detail;
+        this.offerOutcomes = offerOutcomes;
         this.clock = clock;
     }
 
@@ -50,7 +54,16 @@ public class MoveApplicationUseCase {
         if (INTERVIEW_STAGES.contains(command.toStatus()) && application.getStatus().canMoveTo(command.toStatus())) {
             throw CandidateRuleViolation.movedByInterview(command.toStatus());
         }
+        if (application.getStatus() == ApplicationStatus.OFFERED
+                && command.toStatus() == ApplicationStatus.REJECTED) {
+            throw CandidateRuleViolation.withdrawOfferInstead();
+        }
         application.moveTo(command.toStatus(), command.note(), user.actor(), clock.now());
+        if (command.toStatus() == ApplicationStatus.HIRED
+                || command.toStatus() == ApplicationStatus.OFFER_DECLINED) {
+            offerOutcomes.record(application.getId(), command.toStatus() == ApplicationStatus.HIRED, command.note(),
+                    user.actor());
+        }
         workflow.save(application);
         return detail.execute(application.getId(), user);
     }

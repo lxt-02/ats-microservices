@@ -13,7 +13,7 @@
         positions_count, salary_min, salary_max, salary_currency, deadline, priority, requires_approval, status,
         approved_by, approved_at, rejection_reason, utm_source, utm_medium, published_at, closed_at,
         created_at, updated_at, created_by, updated_by, is_deleted, deleted_at,
-        hired_count, version
+        hired_count, reserved_count, version
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
@@ -60,11 +60,24 @@
          WHERE id = #{id} AND version = #{version}
     </update>
 
+    <!-- New version: an edit that is based on fewer reservations must not lower positions_count (JOB_R10) -->
+    <update id="reserveOpening">
+        UPDATE jobs
+           SET reserved_count = reserved_count + 1,
+               version        = version + 1
+         WHERE id = #{id} AND is_deleted = FALSE AND hired_count + reserved_count &lt; positions_count
+    </update>
+
+    <update id="releaseOpening">
+        UPDATE jobs SET reserved_count = reserved_count - 1 WHERE id = #{id} AND reserved_count > 0
+    </update>
+
     <update id="fillOpening">
         UPDATE jobs
-           SET hired_count = hired_count + 1,
-               version     = version + 1
-         WHERE id = #{id} AND is_deleted = FALSE AND hired_count &lt; positions_count
+           SET hired_count    = hired_count + 1,
+               reserved_count = reserved_count - 1,
+               version        = version + 1
+         WHERE id = #{id} AND reserved_count > 0
     </update>
 
     <select id="findActiveById" resultMap="jobRecord">

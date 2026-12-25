@@ -2,6 +2,7 @@ package com.ats.job.application.service;
 
 import com.ats.job.application.contract.JobDirectory;
 import com.ats.job.application.contract.JobInfo;
+import com.ats.job.application.contract.JobSalary;
 import com.ats.job.application.port.out.JobReadQuery;
 import com.ats.job.domain.aggregate.Job;
 import com.ats.job.domain.repository.JobRepository;
@@ -47,6 +48,13 @@ public class JobDirectoryService implements JobDirectory {
         return jobRepository.findByIds(jobIds.stream().filter(Objects::nonNull).distinct().toList()).stream()
                 .map(job -> toInfo(job, today))
                 .collect(Collectors.toMap(JobInfo::id, Function.identity()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<JobSalary> findSalary(Long jobId) {
+        return jobRepository.findById(jobId).map(Job::getSalary)
+                .map(salary -> new JobSalary(salary.min(), salary.max(), salary.currency().name()));
     }
 
     @Override

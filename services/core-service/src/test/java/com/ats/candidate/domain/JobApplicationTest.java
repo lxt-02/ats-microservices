@@ -76,7 +76,7 @@ class JobApplicationTest {
         for (ApplicationStatus round : List.of(CV_SCREENING, TECHNICAL_INTERVIEW, HM_INTERVIEW)) {
             assertTrue(round.canMoveTo(REJECTED), round.name());
         }
-        for (ApplicationStatus between : List.of(NEW, CV_PASSED, TECH_PASSED, OFFERED)) {
+        for (ApplicationStatus between : List.of(NEW, CV_PASSED, TECH_PASSED)) {
             assertEquals("APPLICATION_R3", rule(() -> at(between).moveTo(REJECTED, null, "5", NOW)), between.name());
         }
     }

@@ -165,6 +165,7 @@ class CandidateFlowIntegrationTest extends CoreApiTest {
         String application = offered(job, email());
         expect(send("POST", application + "/offer-outcome", recruiter(), "{\"accepted\":false}"), "OFFER_DECLINED");
         expect(send("POST", application + "/reopen", recruiter(), "{\"note\":\"Changed their mind\"}"), "OFFERED");
+        sentOffer(application);
         expect(send("POST", application + "/offer-outcome", recruiter(), "{\"accepted\":true}"), "HIRED");
 
         String assignments = send("GET", "/api/v1/applications/assignments?jobId=" + id(job), recruiter(), null)

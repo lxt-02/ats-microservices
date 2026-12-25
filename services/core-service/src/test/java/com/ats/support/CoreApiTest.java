@@ -20,10 +20,15 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -143,7 +148,7 @@ public abstract class CoreApiTest {
         return """
                 {"title":"Test Job","departmentId":1,"employmentType":"FULL_TIME","positionsCount":%d,
                  "description":"<p>Build the ATS</p>","skillIds":[1],"hiringManagerId":%d,
-                 "requiresApproval":false,"version":%s}
+                 "requiresApproval":false,"salaryMin":20000000,"salaryMax":50000000,"version":%s}
                 """.formatted(openings, MANAGER, version);
     }
 
@@ -232,6 +237,59 @@ public abstract class CoreApiTest {
         expect(send("POST", application + "/hm-decision", manager(), "{\"decision\":\"APPROVE\",\"teamId\":1}"),
                 "OFFERED");
         return application;
+    }
+
+    /** An offer that only the hiring manager has to approve, approved and ready to send; returns its path. */
+    protected String approvedOffer(String application) throws Exception {
+        String offer = draftOffer(application, 40_000_000);
+        expect(send("POST", offer + "/submit", recruiter(), null), "PENDING_APPROVAL");
+        expect(send("POST", offer + "/decision", manager(), "{\"decision\":\"APPROVE\"}"), "APPROVED");
+        return offer;
+    }
+
+    protected String sentOffer(String application) throws Exception {
+        String offer = approvedOffer(application);
+        expect(send("POST", offer + "/send", recruiter(), null), "SENT");
+        return offer;
+    }
+
+    protected String draftOffer(String application, long salary) throws Exception {
+        HttpResponse<String> created = send("POST", application + "/offers", recruiter(), terms(salary));
+        assertEquals(201, created.statusCode(), created.body());
+        return "/api/v1/offers/" + number(created, "id");
+    }
+
+    protected static String terms(long salary) {
+        return """
+                {"baseSalary":%d,"currency":"VND","startDate":"%s","validityDays":5,
+                 "candidateNotes":"Welcome","internalNotes":"Strong candidate"}
+                """.formatted(salary, LocalDate.now().plusDays(30));
+    }
+
+    /** As notification-service: no user token but the internal one. */
+    protected HttpResponse<String> internal(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("X-Internal-Token", INTERNAL_TOKEN).POST(HttpRequest.BodyPublishers.noBody()).build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
+    protected static String text(HttpResponse<String> response, String field) {
+        Matcher matcher = Pattern.compile("\"" + field + "\":\"([^\"]*)\"").matcher(response.body());
+        assertTrue(matcher.find(), response.body());
+        return matcher.group(1);
+    }
+
+    /** Sends the requests at the same moment; returns the status codes in ascending order. */
+    protected static List<Integer> together(List<Callable<HttpResponse<String>>> requests) throws Exception {
+        try (ExecutorService threads = Executors.newFixedThreadPool(requests.size())) {
+            List<Integer> codes = new ArrayList<>();
+            for (Future<HttpResponse<String>> answer : threads.invokeAll(requests)) {
+                codes.add(answer.get().statusCode());
+            }
+            return codes.stream().sorted().toList();
+        }
     }
 
     /** multipart/form-data; the files are test resources of {@code /cv}, or any text when there is none. */
