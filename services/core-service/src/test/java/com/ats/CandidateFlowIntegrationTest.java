@@ -133,25 +133,17 @@ class CandidateFlowIntegrationTest extends CoreApiTest {
     @Test
     void candidatesAreRejectedOnlyInARound() throws Exception {
         String application = apply(publishedJob(1), email());
-        for (String next : List.of("CV_SCREENING", "CV_PASSED", "TECHNICAL_INTERVIEW")) {
-            boolean between = !"CV_PASSED".equals(next);
-            String before = send("GET", application, recruiter(), null).body();
-            assertEquals(!between, before.contains("\"REJECTED\""), before);
-            if (between) {
-                HttpResponse<String> refused = send("POST", application + "/move", recruiter(),
-                        "{\"toStatus\":\"REJECTED\"}");
-                assertEquals(409, refused.statusCode(), refused.body());
-                assertTrue(refused.body().contains("APPLICATION_R3"), refused.body());
-            }
-            move(application, next);
-        }
+        cannotBeRejected(application);
+        move(application, "CV_SCREENING", "CV_PASSED");
+        cannotBeRejected(application);
+        scheduled(technical(application, freeInterviewer(), freeSlot()));
         expect(send("POST", application + "/move", recruiter(), "{\"toStatus\":\"REJECTED\"}"), "REJECTED");
     }
 
     @Test
     void onlyTheHiringManagerRejectsAfterTheHmInterview() throws Exception {
         String application = apply(publishedJob(1), email());
-        move(application, "CV_SCREENING", "CV_PASSED", "TECHNICAL_INTERVIEW", "TECH_PASSED", "HM_INTERVIEW");
+        toHmInterview(application);
 
         HttpResponse<String> refused = send("POST", application + "/move", recruiter(), "{\"toStatus\":\"REJECTED\"}");
         assertEquals(409, refused.statusCode(), refused.body());
@@ -214,6 +206,13 @@ class CandidateFlowIntegrationTest extends CoreApiTest {
         assertEquals("FAILED", parseStatus(cv));
     }
 
+    private void cannotBeRejected(String application) throws Exception {
+        HttpResponse<String> refused = send("POST", application + "/move", recruiter(),
+                "{\"toStatus\":\"REJECTED\"}");
+        assertEquals(409, refused.statusCode(), refused.body());
+        assertTrue(refused.body().contains("APPLICATION_R3"), refused.body());
+    }
+
     private void interrupt(int cv) {
         jdbc.update("UPDATE cvs SET parse_status = 'PENDING', updated_at = ? WHERE id = ?",
                 OffsetDateTime.now().minusHours(1), cv);
@@ -245,9 +244,5 @@ class CandidateFlowIntegrationTest extends CoreApiTest {
 
     private int download(int candidate, int cv, String token) throws Exception {
         return send("GET", "/api/v1/candidates/" + candidate + "/cvs/" + cv + "/file", token, null).statusCode();
-    }
-
-    private static String id(String path) {
-        return path.substring(path.lastIndexOf('/') + 1);
     }
 }

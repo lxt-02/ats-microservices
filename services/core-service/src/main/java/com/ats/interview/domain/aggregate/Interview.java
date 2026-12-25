@@ -6,6 +6,7 @@ import com.ats.interview.domain.enums.InterviewStatus;
 import com.ats.interview.domain.exception.InterviewRuleViolation;
 import com.ats.interview.domain.valueobject.InterviewNotes;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -156,6 +157,11 @@ public class Interview {
                 null, clean(comment));
         status = InterviewStatus.COMPLETED;
         touch(actor, now);
+    }
+
+    public boolean overlaps(Instant start, int duration) {
+        return scheduledAt.isBefore(start.plus(Duration.ofMinutes(duration)))
+                && start.isBefore(scheduledAt.plus(Duration.ofMinutes(durationMinutes)));
     }
 
     public InterviewResult result() {

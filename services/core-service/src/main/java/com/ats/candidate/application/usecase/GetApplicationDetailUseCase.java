@@ -63,10 +63,7 @@ public class GetApplicationDetailUseCase {
 
         boolean manager = accessPolicy.canManageJob(job, user);
         List<String> moves = manager
-                ? status.next().stream()
-                .filter(next -> next != ApplicationStatus.OFFERED && next != ApplicationStatus.TRANSFERRED
-                        && status != ApplicationStatus.HM_INTERVIEW)
-                .map(Enum::name).sorted().toList()
+                ? status.manualMoves().stream().map(Enum::name).sorted().toList()
                 : List.of();
         ApplicationStatus previous = workflow.previousStatus(application);
         boolean canTransfer = manager && application.canTransfer(previous);

@@ -12,6 +12,9 @@ import com.ats.interview.application.service.InterviewLoader;
 import com.ats.interview.application.service.SpreadsheetFiles;
 import com.ats.interview.application.contract.TemplateFile;
 import com.ats.interview.domain.aggregate.Interview;
+import com.ats.interview.domain.enums.InterviewResult;
+import com.ats.interview.domain.enums.InterviewRound;
+import com.ats.interview.domain.enums.InterviewStatus;
 import com.ats.interview.domain.exception.InterviewRuleViolation;
 import com.ats.interview.domain.repository.InterviewRepository;
 import com.ats.interview.domain.service.InterviewNotesFormat;
@@ -25,12 +28,15 @@ import java.util.Map;
 /**
  * UC-02.12 Import Interview Results: the completed Interview Notes Excel file the interviewer sent back by email.
  * The file must match the standard template (BRULE-03), otherwise it is rejected with every problem listed.
- * Only the job's recruiter (or an admin) imports (BRULE-01). Moving the card stays a recruiter decision.
+ * Only the job's recruiter (or an admin) imports (BRULE-01). The result moves the card (SRS 1.7): Pass to Technical
+ * Passed, Fail to Rejected. A corrected file may replace the notes later, but not turn a result around that the
+ * pipeline has already used.
  */
 @Service
 public class ImportInterviewNotesUseCase {
 
     private static final String NOTES_FOLDER = "notes";
+    private static final String TECHNICAL_INTERVIEW = "TECHNICAL_INTERVIEW";
 
     private final InterviewLoader loader;
     private final InterviewRepository interviewRepository;
@@ -63,15 +69,34 @@ public class ImportInterviewNotesUseCase {
         if (!validation.valid()) {
             throw InterviewRuleViolation.invalidNotes(validation.errors());
         }
+        InterviewResult result = validation.notes().result();
+        boolean decides = TECHNICAL_INTERVIEW.equals(application.status()) && isLatest(interview);
+        if (!decides && interview.getRound() == InterviewRound.TECHNICAL && interview.result() != null
+                && interview.result() != result) {
+            throw InterviewRuleViolation.resultAlreadyUsed(application.status());
+        }
         String previousKey = interview.getNotesFileKey();
         String key = fileStorage.store(NOTES_FOLDER, content);
         interview.recordNotes(validation.notes(), key, SpreadsheetFiles.safeName(fileName), user.actor(),
                 clock.now());
         Interview saved = interviewRepository.save(interview);
+        if (decides) {
+            applications.moveTo(application.id(), result == InterviewResult.PASS ? "TECH_PASSED" : "REJECTED",
+                    "Technical interview result imported: " + (result == InterviewResult.PASS ? "Pass" : "Fail")
+                            + ", score " + validation.notes().score().toPlainString() + "/10", user.actor());
+        }
         if (previousKey != null) {
             fileStorage.delete(previousKey);
         }
         return assembler.toResponse(saved);
+    }
+
+    /** A candidate who was reopened may have a newer technical interview, whose result counts then. */
+    private boolean isLatest(Interview interview) {
+        return interviewRepository.findByApplicationId(interview.getApplicationId()).stream()
+                .filter(other -> other.getRound() == InterviewRound.TECHNICAL
+                        && other.getStatus() != InterviewStatus.CANCELLED)
+                .noneMatch(other -> other.getId() > interview.getId());
     }
 
     @Transactional(readOnly = true)

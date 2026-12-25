@@ -2,12 +2,18 @@ package com.ats.interview.domain.exception;
 
 import com.ats.interview.domain.valueobject.NotesFieldError;
 import com.ats.shared.exception.RuleViolationException;
+import com.ats.shared.infrastructure.time.ClockConfiguration;
 
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
 /** Interview and Interview Notes template rules. */
 public final class InterviewRuleViolation {
+
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+            .withZone(ClockConfiguration.BUSINESS_ZONE);
 
     private InterviewRuleViolation() {
     }
@@ -80,5 +86,23 @@ public final class InterviewRuleViolation {
     public static RuleViolationException interviewerRequired() {
         return new RuleViolationException("INTERVIEW_R11",
                 "Enter the interviewer's name and email address.", true);
+    }
+
+    /**
+     * INTERVIEW_R12 (BRULE-21, MSG-SLOT-002): the interviewer has another interview at that time. It may belong to
+     * somebody else's job, so nothing about it is told (BRULE-01).
+     */
+    public static RuleViolationException interviewerBusy(Long applicationId, Instant time) {
+        return new RuleViolationException("INTERVIEW_R12", "The interviewer is busy at " + TIME.format(time)
+                + ". Please choose another time.", false,
+                Map.of("applicationId", applicationId, "scheduledAt", time.toString()));
+    }
+
+    /** INTERVIEW_R13: the pipeline already moved on with the earlier result, so it cannot be turned around. */
+    public static RuleViolationException resultAlreadyUsed(String status) {
+        return new RuleViolationException("INTERVIEW_R13",
+                "The candidate has already moved on with the earlier result, so it can no longer change. "
+                        + "If the candidate was rejected, reopen the application first.", false,
+                Map.of("status", status));
     }
 }

@@ -84,6 +84,16 @@ public final class CandidateRuleViolation {
                 false);
     }
 
+    /** APPLICATION_R11 (SRS 1.7): the interview stages follow from the interview itself, not from a Kanban move. */
+    public static RuleViolationException movedByInterview(ApplicationStatus to) {
+        String action = switch (to) {
+            case TECHNICAL_INTERVIEW -> "Schedule the technical interview to move the candidate to this stage.";
+            case HM_INTERVIEW -> "Schedule the hiring manager interview to move the candidate to this stage.";
+            default -> "Import the result of the technical interview to move the candidate to this stage.";
+        };
+        return new RuleViolationException("APPLICATION_R11", action, false, Map.of("to", to.name()));
+    }
+
     /** APPLICATION_R8: transfer target must be another job that accepts applications. */
     public static RuleViolationException invalidTransferTarget() {
         return new RuleViolationException("APPLICATION_R8",
