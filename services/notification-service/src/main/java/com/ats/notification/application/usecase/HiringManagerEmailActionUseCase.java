@@ -35,6 +35,8 @@ public class HiringManagerEmailActionUseCase {
     /** Stages at which the HM can still act from email (before the hiring decision of UC-03.3/03.4). */
     private static final Set<String> ACTIONABLE = Set.of("NEW", "CV_SCREENING", "CV_PASSED", "TECHNICAL_INTERVIEW",
             "TECH_PASSED");
+    /** Stages of {@link #ACTIONABLE} at which the pipeline allows a rejection (BRULE-12). */
+    private static final Set<String> REJECTABLE = Set.of("CV_SCREENING", "TECHNICAL_INTERVIEW");
     private static final int MAX_COMMENT = 2000;
 
     private final ApplicationDirectory applications;
@@ -121,6 +123,9 @@ public class HiringManagerEmailActionUseCase {
         }
         if (!approve && cleanComment == null) {
             throw new IllegalArgumentException("A comment is required to reject the candidate");
+        }
+        if (!approve && !REJECTABLE.contains(application.status())) {
+            throw NotificationRuleViolation.rejectionNotPossible(application.status());
         }
         token.use(decision, now);
         tokenRepository.save(token);

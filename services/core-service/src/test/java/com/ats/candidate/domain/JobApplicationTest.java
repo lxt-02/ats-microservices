@@ -72,7 +72,17 @@ class JobApplicationTest {
     }
 
     @Test
-    void rejectionFromAnyRoundAndReopenGoesBack() {
+    void rejectionIsADecisionOfOneOfTheThreeRounds() {
+        for (ApplicationStatus round : List.of(CV_SCREENING, TECHNICAL_INTERVIEW, HM_INTERVIEW)) {
+            assertTrue(round.canMoveTo(REJECTED), round.name());
+        }
+        for (ApplicationStatus between : List.of(NEW, CV_PASSED, TECH_PASSED, OFFERED)) {
+            assertEquals("APPLICATION_R3", rule(() -> at(between).moveTo(REJECTED, null, "5", NOW)), between.name());
+        }
+    }
+
+    @Test
+    void reopenGoesBackToTheStageBeforeTheRejection() {
         JobApplication application = at(TECHNICAL_INTERVIEW);
         application.moveTo(REJECTED, "weak algorithms", "5", NOW);
         assertTrue(application.getStatus().isTerminal());

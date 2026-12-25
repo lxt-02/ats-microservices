@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -127,7 +128,7 @@ class PipelineIntegrationTest {
         mvc.perform(move(recruiter, first, "CV_PASSED"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.data.rule").value("APPLICATION_R3"))
-                .andExpect(jsonPath("$.data.allowed", hasItems("CV_SCREENING", "REJECTED", "TRANSFERRED")));
+                .andExpect(jsonPath("$.data.allowed", containsInAnyOrder("CV_SCREENING", "TRANSFERRED")));
         mvc.perform(move(otherRecruiter, first, "CV_SCREENING")).andExpect(status().isForbidden());
         mvc.perform(move(manager, first, "CV_SCREENING")).andExpect(status().isForbidden());
         mvc.perform(move(recruiter, first, "CV_SCREENING"))
@@ -215,11 +216,13 @@ class PipelineIntegrationTest {
                         "HIRED")));
 
         // Rejection at Round 1 still allows reopening (and transfer)
+        mvc.perform(move(recruiter, copy, "REJECTED")).andExpect(status().isConflict());
+        mvc.perform(move(recruiter, copy, "CV_SCREENING")).andExpect(status().isOk());
         mvc.perform(move(recruiter, copy, "REJECTED"))
                 .andExpect(jsonPath("$.data.status").value("REJECTED"))
                 .andExpect(jsonPath("$.data.canTransfer").value(true));
         mvc.perform(as(recruiter, post("/api/v1/applications/{id}/reopen", copy)).content("{}"))
-                .andExpect(jsonPath("$.data.status").value("NEW"));
+                .andExpect(jsonPath("$.data.status").value("CV_SCREENING"));
 
         // UC-04.3 Kanban stage settings: admin renames a column, recruiters cannot
         List<Number> stageIds = JsonPath.read(ok(as(recruiter, get("/api/v1/pipeline/stages"))),

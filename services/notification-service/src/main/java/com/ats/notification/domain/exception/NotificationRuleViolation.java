@@ -27,6 +27,12 @@ public final class NotificationRuleViolation {
                 "This candidate can no longer be approved or rejected from email.", false, Map.of("status", status));
     }
 
+    /** EMAIL_R6 (BRULE-12): a candidate is rejected during a round, not between two rounds. The link stays valid. */
+    public static RuleViolationException rejectionNotPossible(String status) {
+        return new RuleViolationException("EMAIL_R6", "This candidate can only be rejected during the CV review or the "
+                + "technical interview. Please contact the recruiter.", false, Map.of("status", status));
+    }
+
     /** EMAIL_R4: the job has no hiring manager to share the profile with. */
     public static RuleViolationException noHiringManager() {
         return new RuleViolationException("EMAIL_R4", "This job has no hiring manager.", false);
