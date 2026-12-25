@@ -8,6 +8,7 @@ import com.ats.interview.application.response.InterviewResponse;
 import com.ats.interview.application.service.InterviewAssembler;
 import com.ats.interview.application.service.InterviewClock;
 import com.ats.interview.application.service.InterviewLoader;
+import com.ats.interview.application.service.InterviewerCalendar;
 import com.ats.interview.domain.aggregate.Interview;
 import com.ats.interview.domain.aggregate.InterviewTemplate;
 import com.ats.interview.domain.enums.InterviewRound;
@@ -34,7 +35,8 @@ import java.util.Set;
 /**
  * UC-02.11 Schedule Technical Interview / UC-02.15 Schedule HM Interview, for one or several candidates.
  * Round 2 needs CV Passed (the card moves to Technical Interview); Round 3 needs Technical Passed (the card moves
- * to HM Interview). Invitations are sent by the Notification module after commit.
+ * to HM Interview). The interviewer must be free (BRULE-21). Invitations are sent by the Notification module after
+ * commit.
  */
 @Service
 public class ScheduleInterviewsUseCase {
@@ -48,6 +50,7 @@ public class ScheduleInterviewsUseCase {
     private final UserAccountContract users;
     private final InterviewRepository interviewRepository;
     private final InterviewTemplateRepository templateRepository;
+    private final InterviewerCalendar interviewerCalendar;
     private final InterviewLoader loader;
     private final InterviewAssembler assembler;
     private final ApplicationEventPublisher events;
@@ -55,7 +58,8 @@ public class ScheduleInterviewsUseCase {
 
     public ScheduleInterviewsUseCase(ApplicationDirectory applications, JobDirectory jobs, UserAccountContract users,
                                      InterviewRepository interviewRepository,
-                                     InterviewTemplateRepository templateRepository, InterviewLoader loader,
+                                     InterviewTemplateRepository templateRepository,
+                                     InterviewerCalendar interviewerCalendar, InterviewLoader loader,
                                      InterviewAssembler assembler, ApplicationEventPublisher events,
                                      InterviewClock clock) {
         this.applications = applications;
@@ -63,6 +67,7 @@ public class ScheduleInterviewsUseCase {
         this.users = users;
         this.interviewRepository = interviewRepository;
         this.templateRepository = templateRepository;
+        this.interviewerCalendar = interviewerCalendar;
         this.loader = loader;
         this.assembler = assembler;
         this.events = events;
@@ -82,27 +87,22 @@ public class ScheduleInterviewsUseCase {
         }
         Long templateId = command.round() == InterviewRound.TECHNICAL ? resolveTemplate(command.templateId()) : null;
 
-        List<Interview> scheduled = new ArrayList<>();
+        List<Interview> planned = new ArrayList<>();
         for (ScheduleInterviewsCommand.Item item : command.items()) {
-            ApplicationInfo application = applications.ensureCanManage(item.applicationId(), user);
+            planned.add(plan(item, command, templateId, user));
+        }
+        interviewerCalendar.lock(planned.stream().map(Interview::getInterviewerEmail).toList());
+
+        List<Interview> scheduled = new ArrayList<>();
+        for (Interview plan : planned) {
+            // Read after the lock: the stage or an open interview may have changed while waiting for it
+            ApplicationInfo application = applications.ensureCanManage(plan.getApplicationId(), user);
             String targetStatus = checkStage(command.round(), application);
             interviewRepository.findScheduled(application.id(), command.round()).ifPresent(open -> {
                 throw InterviewRuleViolation.alreadyScheduled(application.id(), open.getId());
             });
-
-            String interviewerName = command.interviewerName();
-            String interviewerEmail = command.interviewerEmail();
-            Long hiringManagerId = null;
-            if (command.round() == InterviewRound.HIRING_MANAGER) {
-                UserResponse manager = hiringManager(command.hiringManagerId(), application.jobId());
-                hiringManagerId = manager.id();
-                interviewerName = manager.fullName();
-                interviewerEmail = manager.email();
-            }
-            Interview interview = interviewRepository.save(Interview.schedule(application.id(),
-                    application.jobId(), application.candidateId(), command.round(), item.scheduledAt(),
-                    command.durationMinutes(), command.location(), interviewerName, interviewerEmail,
-                    hiringManagerId, templateId, user.actor(), clock.now()));
+            interviewerCalendar.ensureFree(plan);
+            Interview interview = interviewRepository.save(plan);
             if (targetStatus != null) {
                 applications.moveTo(application.id(), targetStatus, (command.round() == InterviewRound.TECHNICAL
                         ? "Technical interview scheduled for " : "HM interview scheduled for ")
@@ -113,6 +113,24 @@ public class ScheduleInterviewsUseCase {
             scheduled.add(interview);
         }
         return assembler.toResponses(scheduled);
+    }
+
+    private Interview plan(ScheduleInterviewsCommand.Item item, ScheduleInterviewsCommand command, Long templateId,
+                           CurrentUser user) {
+        ApplicationInfo application = applications.ensureCanManage(item.applicationId(), user);
+        checkStage(command.round(), application);
+        String interviewerName = command.interviewerName();
+        String interviewerEmail = command.interviewerEmail();
+        Long hiringManagerId = null;
+        if (command.round() == InterviewRound.HIRING_MANAGER) {
+            UserResponse manager = hiringManager(command.hiringManagerId(), application.jobId());
+            hiringManagerId = manager.id();
+            interviewerName = manager.fullName();
+            interviewerEmail = manager.email();
+        }
+        return Interview.schedule(application.id(), application.jobId(), application.candidateId(), command.round(),
+                item.scheduledAt(), command.durationMinutes(), command.location(), interviewerName, interviewerEmail,
+                hiringManagerId, templateId, user.actor(), clock.now());
     }
 
     /** The pipeline state to move to, or null when the card is already at the interview stage. */

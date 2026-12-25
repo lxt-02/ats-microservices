@@ -62,4 +62,21 @@
          ORDER BY id DESC
          LIMIT 1
     </select>
+
+    <insert id="insertInterviewer">
+        INSERT INTO interviewer_calendars (interviewer_email) VALUES (#{email}) ON CONFLICT DO NOTHING
+    </insert>
+
+    <select id="lockInterviewer" resultType="string" flushCache="true">
+        SELECT interviewer_email FROM interviewer_calendars WHERE interviewer_email = #{email} FOR UPDATE
+    </select>
+
+    <select id="findScheduledByInterviewer"
+            resultType="com.ats.interview.infrastructure.persistence.record.InterviewRecord">
+        SELECT <include refid="columns"/>
+          FROM interviews
+         WHERE interviewer_email = #{email} AND status = 'SCHEDULED' AND is_deleted = FALSE
+           AND scheduled_at &gt; #{from} AND scheduled_at &lt; #{to}
+         ORDER BY scheduled_at, id
+    </select>
 </mapper>

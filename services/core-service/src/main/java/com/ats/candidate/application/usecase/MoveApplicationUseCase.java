@@ -12,13 +12,19 @@ import com.ats.shared.security.CurrentUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
+
 /**
- * UC-02.7 Move Candidate Stage (Kanban drag &amp; drop), UC-02.9 screening Pass/Reject, interview stages and
- * UC-02.18 offer outcome. The job's recruiter (or an admin) moves; BRULE-12 decides which moves exist. The
- * decision after the HM interview is not a move: see {@link DecideAfterHmInterviewUseCase}.
+ * UC-02.7 Move Candidate Stage (Kanban drag &amp; drop), UC-02.9 screening Pass/Reject and UC-02.18
+ * offer outcome. The job's recruiter (or an admin) moves; BRULE-12 decides which moves exist. The
+ * interview stages follow from scheduling an interview and importing its result, and the decision after the HM
+ * interview is not a move either: see {@link DecideAfterHmInterviewUseCase}.
  */
 @Service
 public class MoveApplicationUseCase {
+
+    private static final Set<ApplicationStatus> INTERVIEW_STAGES = Set.of(ApplicationStatus.TECHNICAL_INTERVIEW,
+            ApplicationStatus.TECH_PASSED, ApplicationStatus.HM_INTERVIEW);
 
     private final ApplicationWorkflow workflow;
     private final CandidateAccessPolicy accessPolicy;
@@ -40,6 +46,9 @@ public class MoveApplicationUseCase {
         if (application.getStatus() == ApplicationStatus.HM_INTERVIEW
                 && command.toStatus() == ApplicationStatus.REJECTED) {
             throw CandidateRuleViolation.hiringManagerDecides();
+        }
+        if (INTERVIEW_STAGES.contains(command.toStatus()) && application.getStatus().canMoveTo(command.toStatus())) {
+            throw CandidateRuleViolation.movedByInterview(command.toStatus());
         }
         application.moveTo(command.toStatus(), command.note(), user.actor(), clock.now());
         workflow.save(application);

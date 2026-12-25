@@ -18,7 +18,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -91,7 +94,8 @@ public abstract class CoreApiTest {
                 if (path.equals("/internal/departments/names")) {
                     body = "{\"1\":\"Engineering\"}";
                 } else if (path.equals("/internal/users/" + MANAGER)) {
-                    body = "{\"id\":12,\"fullName\":\"Test Manager\",\"role\":\"HIRING_MANAGER\","
+                    body = "{\"id\":12,\"fullName\":\"Test Manager\",\"email\":\"manager@example.com\","
+                            + "\"role\":\"HIRING_MANAGER\","
                             + "\"status\":\"ACTIVE\",\"emailVerified\":true}";
                 }
                 int status = !INTERNAL_TOKEN.equals(exchange.getRequestHeaders().getFirst("X-Internal-Token")) ? 401
@@ -158,10 +162,73 @@ public abstract class CoreApiTest {
         }
     }
 
+    /** From New to HM Interview: both interviews are scheduled and the technical one is passed. */
+    protected void toHmInterview(String application) throws Exception {
+        move(application, "CV_SCREENING", "CV_PASSED");
+        int interview = number(scheduled(technical(application, freeInterviewer(), freeSlot())), "id");
+        expect(importResult(interview, "Pass"), "COMPLETED");
+        scheduled(hmInterview(application, freeSlot()));
+    }
+
+    protected static HttpResponse<String> scheduled(HttpResponse<String> response) {
+        assertEquals(201, response.statusCode(), response.body());
+        return response;
+    }
+
+    /** One hour with this interviewer. */
+    protected HttpResponse<String> technical(String application, String interviewerEmail, Instant start)
+            throws Exception {
+        uploadTemplate();
+        return send("POST", "/api/v1/interviews", recruiter(), """
+                {"round":"TECHNICAL","candidates":[{"applicationId":%s,"scheduledAt":"%s"}],"durationMinutes":60,
+                 "interviewerName":"Panel","interviewerEmail":"%s"}
+                """.formatted(id(application), start, interviewerEmail));
+    }
+
+    protected HttpResponse<String> hmInterview(String application, Instant start) throws Exception {
+        return send("POST", "/api/v1/interviews", recruiter(), """
+                {"round":"HIRING_MANAGER","candidates":[{"applicationId":%s,"scheduledAt":"%s"}]}
+                """.formatted(id(application), start));
+    }
+
+    /** Imports completed Interview Notes; {@code result} is Pass or Fail. */
+    protected HttpResponse<String> importResult(int interview, String result) throws Exception {
+        Map<String, Object> notes = new LinkedHashMap<>();
+        notes.put("Interviewer Name:", "Panel");
+        notes.put("Interview Date:", LocalDate.now());
+        notes.put("Result (Pass/Fail):", result);
+        notes.put("Evaluation Score (1-10):", 7);
+        notes.put("Comments:", "Good SQL");
+        return uploadFiles("/api/v1/interviews/" + interview + "/notes", recruiter(), Map.of(), "file",
+                Map.of("notes.xlsx", Workbooks.keyValue(notes)));
+    }
+
+    private void uploadTemplate() throws Exception {
+        HttpResponse<String> active = send("GET", "/api/v1/interview-templates?active=true", recruiter(), null);
+        if (!active.body().contains("\"id\":")) {
+            scheduled(uploadFiles("/api/v1/interview-templates", token(1, "ADMIN"), Map.of(), "file",
+                    Map.of("template.xlsx", Workbooks.emptyTemplate())));
+        }
+    }
+
+    /** A time no other test uses. */
+    protected static Instant freeSlot() {
+        return Instant.now().truncatedTo(ChronoUnit.HOURS).plus(24 + 2L * SEQUENCE.incrementAndGet(),
+                ChronoUnit.HOURS);
+    }
+
+    protected static String freeInterviewer() {
+        return "panel" + SEQUENCE.incrementAndGet() + "@example.com";
+    }
+
+    protected static String id(String path) {
+        return path.substring(path.lastIndexOf('/') + 1);
+    }
+
     /** Applies and goes through the whole pipeline up to OFFERED. */
     protected String offered(String job, String email) throws Exception {
         String application = apply(job, email);
-        move(application, "CV_SCREENING", "CV_PASSED", "TECHNICAL_INTERVIEW", "TECH_PASSED", "HM_INTERVIEW");
+        toHmInterview(application);
         expect(send("POST", application + "/hm-decision", manager(), "{\"decision\":\"APPROVE\",\"teamId\":1}"),
                 "OFFERED");
         return application;
@@ -170,18 +237,27 @@ public abstract class CoreApiTest {
     /** multipart/form-data; the files are test resources of {@code /cv}, or any text when there is none. */
     protected HttpResponse<String> upload(String path, String token, Map<String, String> fields, String filePart,
                                           List<String> files) throws Exception {
+        Map<String, byte[]> contents = new LinkedHashMap<>();
+        for (String file : files) {
+            try (InputStream content = CoreApiTest.class.getResourceAsStream("/cv/" + file)) {
+                contents.put(file, content == null ? "plain text".getBytes(StandardCharsets.UTF_8)
+                        : content.readAllBytes());
+            }
+        }
+        return uploadFiles(path, token, fields, filePart, contents);
+    }
+
+    private HttpResponse<String> uploadFiles(String path, String token, Map<String, String> fields, String filePart,
+                                             Map<String, byte[]> files) throws Exception {
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         for (Map.Entry<String, String> field : fields.entrySet()) {
             body.writeBytes(("--ats-test\r\nContent-Disposition: form-data; name=\"" + field.getKey() + "\"\r\n\r\n"
                     + field.getValue() + "\r\n").getBytes(StandardCharsets.UTF_8));
         }
-        for (String file : files) {
+        for (Map.Entry<String, byte[]> file : files.entrySet()) {
             body.writeBytes(("--ats-test\r\nContent-Disposition: form-data; name=\"" + filePart + "\"; filename=\""
-                    + file + "\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-            try (InputStream content = CoreApiTest.class.getResourceAsStream("/cv/" + file)) {
-                body.writeBytes(content == null ? "plain text".getBytes(StandardCharsets.UTF_8)
-                        : content.readAllBytes());
-            }
+                    + file.getKey() + "\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            body.writeBytes(file.getValue());
             body.writeBytes("\r\n".getBytes(StandardCharsets.UTF_8));
         }
         body.writeBytes("--ats-test--\r\n".getBytes(StandardCharsets.UTF_8));

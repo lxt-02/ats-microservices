@@ -180,7 +180,12 @@ CV_SCREENING / TECHNICAL_INTERVIEW / HM_INTERVIEW → REJECTED     NEW / CV_SCRE
 - Lên lịch vòng kỹ thuật (1 hoặc nhiều ứng viên): đơn phải ở `CV_PASSED` → tự chuyển `TECHNICAL_INTERVIEW`.
   Người phỏng vấn không có tài khoản (BRULE-02), chỉ cần tên và email; mẫu Excel mặc định là mẫu active mới nhất.
 - Import file kết quả (BRULE-03): sai mẫu → 400 `INTERVIEW_R5` kèm danh sách lỗi từng trường; đúng → interview
-  `COMPLETED` với Pass/Fail, điểm 1–10, nhận xét. Recruiter tự quyết định kéo thẻ sang `TECH_PASSED` / `REJECTED`.
+  `COMPLETED` với Pass/Fail, điểm 1–10, nhận xét, và thẻ tự chuyển: Pass → `TECH_PASSED`, Fail → `REJECTED`. Import lại
+  file đã sửa thì thay nhận xét/điểm; muốn đổi ngược kết quả thì phải Reopen đơn bị loại trước (`INTERVIEW_R13`).
+- Một người phỏng vấn (theo email, không phân biệt hoa thường) không bị xếp hai buổi trùng giờ, tính trên mọi job và mọi
+  vòng (BRULE-21) → 409 `INTERVIEW_R12`. Thông báo không nói buổi kia thuộc job nào (BRULE-01).
+- Không kéo thẻ vào `TECHNICAL_INTERVIEW`, `TECH_PASSED`, `HM_INTERVIEW` được (409 `APPLICATION_R11`): phải lên lịch
+  phỏng vấn hoặc import kết quả.
 - Lên lịch vòng HM: đơn phải ở `TECH_PASSED` → tự chuyển `HM_INTERVIEW`; mặc định là HM của job. Quyết định của HM
   (duyệt/từ chối) tự đánh dấu buổi phỏng vấn HM là `COMPLETED` (PASS/FAIL).
 - Đơn bị loại hoặc chuyển job → các buổi phỏng vấn còn mở tự huỷ. File lưu ở `ATS_INTERVIEW_DIRECTORY`.

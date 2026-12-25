@@ -40,6 +40,20 @@ public enum ApplicationStatus {
         return next == null ? Set.of() : Set.copyOf(next);
     }
 
+    /**
+     * Moves the recruiter makes on the Kanban board. The others follow from another action: scheduling an interview,
+     * importing its result, the hiring manager's decision, a transfer.
+     */
+    public Set<ApplicationStatus> manualMoves() {
+        if (this == HM_INTERVIEW) {
+            return Set.of();
+        }
+        EnumSet<ApplicationStatus> moves = EnumSet.noneOf(ApplicationStatus.class);
+        moves.addAll(next());
+        moves.removeAll(EnumSet.of(TECHNICAL_INTERVIEW, TECH_PASSED, HM_INTERVIEW, OFFERED, TRANSFERRED));
+        return moves;
+    }
+
     public boolean canMoveTo(ApplicationStatus target) {
         return next().contains(target);
     }

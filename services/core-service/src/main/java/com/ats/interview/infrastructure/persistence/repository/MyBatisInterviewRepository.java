@@ -10,6 +10,8 @@ import com.ats.interview.infrastructure.persistence.mapper.InterviewMyBatisMappe
 import com.ats.interview.infrastructure.persistence.record.InterviewRecord;
 import org.springframework.stereotype.Repository;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,6 +50,23 @@ public class MyBatisInterviewRepository implements InterviewRepository {
     public Optional<Interview> findScheduled(Long applicationId, InterviewRound round) {
         return Optional.ofNullable(mapper.findScheduled(applicationId, round.name()))
                 .map(MyBatisInterviewRepository::toDomain);
+    }
+
+    @Override
+    public void lockInterviewer(String email) {
+        mapper.insertInterviewer(email);
+        mapper.lockInterviewer(email);
+    }
+
+    @Override
+    public List<Interview> findOverlapping(String interviewerEmail, Instant start, int durationMinutes) {
+        // No interview is longer than MAX_DURATION, so earlier ones have ended
+        return mapper.findScheduledByInterviewer(interviewerEmail,
+                        start.minus(Duration.ofMinutes(Interview.MAX_DURATION)),
+                        start.plus(Duration.ofMinutes(durationMinutes))).stream()
+                .map(MyBatisInterviewRepository::toDomain)
+                .filter(interview -> interview.overlaps(start, durationMinutes))
+                .toList();
     }
 
     static InterviewRecord toRecord(Interview interview) {
