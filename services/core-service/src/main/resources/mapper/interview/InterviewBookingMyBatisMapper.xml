@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ats.interview.infrastructure.persistence.mapper.InterviewBookingMyBatisMapper">
+
+    <sql id="slotColumns">
+        id, job_id, interview_round, interviewer_name, interviewer_email, interviewer_user_id, template_id, starts_at,
+               ends_at, location, status, interview_id, created_at, created_by, updated_at, updated_by
+    </sql>
+
+    <sql id="invitationColumns">
+        i.id, i.application_id, i.job_id, i.interview_round, i.expires_at, i.interview_id, i.reschedule_used,
+               i.revoked, i.unsuitable_at, i.created_at, i.created_by
+    </sql>
+
+    <insert id="insertSlot" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO interview_slots (job_id, interview_round, interviewer_name, interviewer_email,
+                                     interviewer_user_id, template_id, starts_at, ends_at, location, status,
+                                     created_at, created_by, updated_at, updated_by)
+        VALUES (#{jobId}, #{interviewRound}, #{interviewerName}, #{interviewerEmail}, #{interviewerUserId},
+                #{templateId}, #{startsAt}, #{endsAt}, #{location}, #{status}, #{createdAt}, #{createdBy},
+                #{updatedAt}, #{updatedBy})
+    </insert>
+
+    <select id="findSlot" resultType="com.ats.interview.infrastructure.persistence.record.InterviewSlotRecord">
+        SELECT <include refid="slotColumns"/> FROM interview_slots WHERE id = #{id}
+    </select>
+
+    <select id="findSlots" resultType="com.ats.interview.infrastructure.persistence.record.InterviewSlotRecord">
+        SELECT <include refid="slotColumns"/>
+          FROM interview_slots
+         WHERE job_id = #{jobId} AND starts_at &gt;= #{from}
+        <if test="round != null">AND interview_round = #{round}</if>
+        <if test="status != null">AND status = #{status}</if>
+         ORDER BY starts_at, id
+    </select>
+
+    <update id="changeOpenSlot">
+        UPDATE interview_slots
+           SET status = #{status}, updated_at = #{now}, updated_by = #{actor}
+         WHERE id = #{id} AND status = 'OPEN'
+    </update>
+
+    <update id="assignInterview">
+        UPDATE interview_slots SET interview_id = #{interviewId} WHERE id = #{id}
+    </update>
+
+    <update id="releaseSlots">
+        UPDATE interview_slots
+           SET status = CASE WHEN starts_at &gt; #{now} THEN 'OPEN' ELSE 'CANCELLED' END,
+               interview_id = NULL, updated_at = #{now}, updated_by = #{actor}
+         WHERE interview_id = #{interviewId}
+    </update>
+
+    <update id="cancelSlots">
+        UPDATE interview_slots
+           SET status = 'CANCELLED', interview_id = NULL, updated_at = #{now}, updated_by = #{actor}
+         WHERE interview_id = #{interviewId}
+    </update>
+
+    <insert id="insertInvitation" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO booking_invitations (application_id, job_id, interview_round, expires_at, created_at, created_by)
+        VALUES (#{applicationId}, #{jobId}, #{interviewRound}, #{expiresAt}, #{createdAt}, #{createdBy})
+    </insert>
+
+    <update id="updateInvitation">
+        UPDATE booking_invitations
+           SET interview_id = #{interviewId}, reschedule_used = #{rescheduleUsed}, revoked = #{revoked},
+               unsuitable_at = #{unsuitableAt}
+         WHERE id = #{id}
+    </update>
+
+    <select id="lockInvitation" resultType="com.ats.interview.infrastructure.persistence.record.BookingInvitationRecord" flushCache="true">
+        SELECT <include refid="invitationColumns"/> FROM booking_invitations i WHERE i.id = #{id} FOR UPDATE
+    </select>
+
+    <select id="findInvitations" resultType="com.ats.interview.infrastructure.persistence.record.BookingInvitationRecord">
+        SELECT <include refid="invitationColumns"/>
+          FROM booking_invitations i
+         WHERE i.job_id = #{jobId} AND i.revoked = FALSE
+        <if test="round != null">AND i.interview_round = #{round}</if>
+         ORDER BY i.id DESC
+    </select>
+
+    <update id="revokeUnused">
+        UPDATE booking_invitations
+           SET revoked = TRUE
+         WHERE application_id = #{applicationId} AND interview_round = #{round} AND interview_id IS NULL
+           AND revoked = FALSE
+    </update>
+
+    <insert id="insertLink">
+        INSERT INTO booking_links (token_hash, invitation_id, created_at) VALUES (#{hash}, #{invitationId}, #{now})
+    </insert>
+
+    <select id="findByLink" resultType="com.ats.interview.infrastructure.persistence.record.BookingInvitationRecord">
+        SELECT <include refid="invitationColumns"/>
+          FROM booking_links l
+          JOIN booking_invitations i ON i.id = l.invitation_id
+         WHERE l.token_hash = #{hash}
+    </select>
+</mapper>

@@ -14,17 +14,20 @@
                                 duration_minutes, location, interviewer_name, interviewer_email,
                                 interviewer_user_id, template_id, notes_interviewer_name, interview_date, result,
                                 score, comments, notes_file_key, notes_file_name, notes_imported_at, cancel_reason,
-                                created_at, created_by, updated_at, updated_by)
+                                created_at, created_by, updated_at, updated_by, planned_at)
         VALUES (#{applicationId}, #{jobId}, #{candidateId}, #{interviewRound}, #{status}, #{scheduledAt},
                 #{durationMinutes}, #{location}, #{interviewerName}, #{interviewerEmail}, #{interviewerUserId},
                 #{templateId}, #{notesInterviewerName}, #{interviewDate}, #{result}, #{score}, #{comments},
                 #{notesFileKey}, #{notesFileName}, #{notesImportedAt}, #{cancelReason}, #{createdAt}, #{createdBy},
-                #{updatedAt}, #{updatedBy})
+                #{updatedAt}, #{updatedBy}, #{updatedAt})
     </insert>
 
+    <!-- A new time starts the reminders again -->
     <update id="update">
         UPDATE interviews
            SET status = #{status},
+               planned_at = CASE WHEN scheduled_at = #{scheduledAt} THEN planned_at ELSE #{updatedAt} END,
+               reminder_stage = CASE WHEN scheduled_at = #{scheduledAt} THEN reminder_stage ELSE 0 END,
                scheduled_at = #{scheduledAt},
                duration_minutes = #{durationMinutes},
                location = #{location},
@@ -71,12 +74,46 @@
         SELECT interviewer_email FROM interviewer_calendars WHERE interviewer_email = #{email} FOR UPDATE
     </select>
 
-    <select id="findScheduledByInterviewer"
-            resultType="com.ats.interview.infrastructure.persistence.record.InterviewRecord">
-        SELECT <include refid="columns"/>
-          FROM interviews
-         WHERE interviewer_email = #{email} AND status = 'SCHEDULED' AND is_deleted = FALSE
-           AND scheduled_at &gt; #{from} AND scheduled_at &lt; #{to}
-         ORDER BY scheduled_at, id
+    <select id="lockById" resultType="com.ats.interview.infrastructure.persistence.record.InterviewRecord"
+            flushCache="true">
+        SELECT <include refid="columns"/> FROM interviews WHERE id = #{id} AND is_deleted = FALSE FOR UPDATE
+    </select>
+
+    <resultMap id="busyPeriod" type="com.ats.interview.domain.valueobject.BusyPeriod">
+        <constructor>
+            <arg column="busy_from" javaType="java.time.Instant"/>
+            <arg column="busy_to" javaType="java.time.Instant"/>
+            <arg column="interview_id" javaType="java.lang.Long"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findBusy" resultMap="busyPeriod" flushCache="true">
+        SELECT i.scheduled_at AS busy_from, i.scheduled_at + i.duration_minutes * INTERVAL '1' MINUTE AS busy_to,
+               i.id AS interview_id
+          FROM interviews i
+         WHERE i.interviewer_email = #{email} AND i.status = 'SCHEDULED' AND i.is_deleted = FALSE
+           AND i.scheduled_at &lt; #{to} AND i.scheduled_at + i.duration_minutes * INTERVAL '1' MINUTE &gt; #{from}
+        UNION ALL
+        SELECT s.starts_at, s.ends_at, NULL
+          FROM interview_slots s
+         WHERE s.interviewer_email = #{email} AND s.status = 'OPEN'
+           AND s.starts_at &lt; #{to} AND s.ends_at &gt; #{from}
+    </select>
+
+    <sql id="reminderDue">
+        status = 'SCHEDULED' AND is_deleted = FALSE AND reminder_stage &lt; #{stage}
+           AND scheduled_at &gt; #{now} AND scheduled_at &lt;= #{until}
+    </sql>
+
+    <select id="findIdsToRemind" resultType="long">
+        SELECT id FROM interviews WHERE <include refid="reminderDue"/> ORDER BY scheduled_at, id LIMIT 500
+    </select>
+
+    <update id="claimReminder">
+        UPDATE interviews SET reminder_stage = #{stage} WHERE id = #{id} AND <include refid="reminderDue"/>
+    </update>
+
+    <select id="findPlannedAt" resultType="java.time.Instant">
+        SELECT planned_at FROM interviews WHERE id = #{id}
     </select>
 </mapper>

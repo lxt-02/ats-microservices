@@ -130,6 +130,10 @@ Phân quyền 2 lớp:
 | GET/POST | `/api/v1/public/offer-approvals/{token}` `{decision: APPROVE\|REJECT, comment}` | Người duyệt qua link email |
 | GET/PUT | `/api/v1/offer-policy` `{hrDirectorEmail, defaultValidityDays, limits}` | Admin |
 | POST | `/internal/offers/{id}/candidate-email`, `/internal/offers/{id}/approvals/{approvalId}/email` | notification-service (`X-Internal-Token`) |
+| GET/POST | `/api/v1/interview-slots?jobId=&round=&status=`, POST `/preview`, POST `/{id}/cancel` | Recruiter của job, Admin |
+| GET/POST | `/api/v1/interview-invitations?jobId=&round=` `{jobId, round, applicationIds}` | Recruiter của job, Admin |
+| GET/POST | `/api/v1/public/interview-bookings/{token}` `{slotId}`, POST `/none-suitable` | Ứng viên qua link email |
+| POST | `/internal/interview-invitations/{id}/email` | notification-service (`X-Internal-Token`) |
 | GET/POST/PUT | `/api/v1/interview-templates`, GET `/{id}/file` | Đọc/tải: Recruiter; tạo/sửa: Admin |
 | POST | `/api/v1/notifications/interview-results` `{interviewIds}`, `/decisions` `{applicationIds, decision, message}` | Recruiter của job, Admin |
 | POST | `/api/v1/notifications/hm-profile-share` `{applicationId, message}` | Recruiter của job, Admin |
@@ -200,6 +204,18 @@ NEW / CV_SCREENING → TRANSFERRED (sang job khác)
 - Lên lịch vòng HM: đơn phải ở `TECH_PASSED` → tự chuyển `HM_INTERVIEW`; mặc định là HM của job. Quyết định của HM
   (duyệt/từ chối) tự đánh dấu buổi phỏng vấn HM là `COMPLETED` (PASS/FAIL).
 - Đơn bị loại hoặc chuyển job → các buổi phỏng vấn còn mở tự huỷ. File lưu ở `ATS_INTERVIEW_DIRECTORY`.
+
+### Ứng viên tự chọn lịch (UC-02.21, UC-01.13)
+
+- Recruiter chọn khoảng ngày (tối đa 30 ngày), khung giờ, độ dài và nghỉ giữa các buổi → xem trước (giờ bận chỉ ghi
+  "interviewer is busy", cuối tuần mặc định không chọn) → mở các khung giờ. Có một giờ vừa bị bận thì không lưu giờ nào.
+- Khung giờ đang mở và buổi phỏng vấn của cùng một người không bao giờ chồng nhau (BRULE-21), kể cả khi lên lịch tay.
+- Thư mời (BRULE-22) có hạn 7 ngày; mời lại thì link cũ hết tác dụng. Ứng viên chọn giờ bắt đầu sau ít nhất 4 tiếng:
+  khung giờ, buổi phỏng vấn và thẻ Kanban đổi trong cùng một transaction. Hai người chọn cùng lúc thì một người nhận 409
+  `SLOT_R1`.
+- Đổi lịch một lần, trước giờ phỏng vấn ít nhất 24 tiếng (`SLOT_R4`), với cùng người phỏng vấn. Đổi không được thì lịch cũ
+  giữ nguyên. Khung giờ cũ mở lại cho người khác; nếu recruiter đổi hoặc huỷ thì khung giờ đó đóng luôn.
+- Nhắc trước 24 giờ và 2 giờ (`ats.interviews.reminder-cron`), mỗi lần nhắc chỉ một lần dù chạy nhiều instance.
 
 ### Offer (UC-02.18 – 02.20, UC-03.8, UC-01.12, UC-04.7)
 
@@ -308,6 +324,8 @@ Các test dưới đây nằm ở `tests/system-tests` (profile `system-tests`),
 - `ReportingIntegrationTest`: phễu, tỉ lệ chuyển đổi, team, nguồn UTM, phạm vi dữ liệu, xuất Excel/CSV.
 - `JobOpeningsIntegrationTest` (trong core-service, chạy được): giới hạn chỗ tuyển, 20 offer cùng gửi cho chỗ cuối, sửa
   job trên bản cũ.
+- `InterviewBookingIntegrationTest` (trong core-service, chạy được): mở khung giờ, 50 người cùng chọn một giờ, đổi lịch một lần,
+  hạn của thư mời, nhắc lịch.
 - `OfferFlowIntegrationTest` (trong core-service, chạy được): duyệt 1 và 2 cấp, từ chối, revise, rút offer, trả lời qua link,
   hết hạn, nhắc duyệt, phân quyền xem lương, cùng lúc nhận và rút offer.
 - Unit test: chỉ số báo cáo, LinkedIn login, quy tắc mật khẩu/khoá/link 1 lần, Google login, refresh token, JWT, trạng thái Job, lọc HTML, kiểm tra file CV, đọc PDF/DOCX, trích xuất CV,

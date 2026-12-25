@@ -23,6 +23,11 @@ public class InterviewLoader {
                 .orElseThrow(() -> new ResourceNotFoundException("Interview not found: " + id));
     }
 
+    public Interview lockInterview(Long id) {
+        return interviewRepository.lockById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Interview not found: " + id));
+    }
+
     public InterviewTemplate template(Long id) {
         return templateRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Interview template not found: " + id));

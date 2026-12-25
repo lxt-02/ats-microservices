@@ -7,6 +7,7 @@ import com.ats.interview.domain.enums.InterviewResult;
 import com.ats.interview.domain.enums.InterviewRound;
 import com.ats.interview.domain.enums.InterviewStatus;
 import com.ats.interview.domain.repository.InterviewRepository;
+import com.ats.interview.domain.repository.InterviewSlotRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -16,7 +17,8 @@ import java.util.Set;
 /**
  * Keeps interviews in line with the pipeline, inside the transaction that moved the card:
  * the hiring manager's decision completes the HM interview (approve → PASS, reject → FAIL), and an application
- * that is rejected or transferred has its remaining scheduled interviews cancelled.
+ * that is rejected or transferred has its remaining scheduled interviews cancelled and
+ * its booked slots offered again.
  */
 @Component
 public class PipelineSyncListener {
@@ -24,12 +26,14 @@ public class PipelineSyncListener {
     private static final Set<String> CLOSED = Set.of("REJECTED", "TRANSFERRED");
 
     private final InterviewRepository interviewRepository;
+    private final InterviewSlotRepository slotRepository;
     private final ApplicationEventPublisher events;
     private final InterviewClock clock;
 
-    public PipelineSyncListener(InterviewRepository interviewRepository, ApplicationEventPublisher events,
-                                InterviewClock clock) {
+    public PipelineSyncListener(InterviewRepository interviewRepository, InterviewSlotRepository slotRepository,
+                                ApplicationEventPublisher events, InterviewClock clock) {
         this.interviewRepository = interviewRepository;
+        this.slotRepository = slotRepository;
         this.events = events;
         this.clock = clock;
     }
@@ -51,6 +55,7 @@ public class PipelineSyncListener {
                     String reason = "Application " + event.toStatus().toLowerCase(java.util.Locale.ROOT);
                     interview.cancel(reason, event.changedBy(), clock.now());
                     interviewRepository.save(interview);
+                    slotRepository.releaseByInterview(interview.getId(), event.changedBy(), clock.now());
                     events.publishEvent(new InterviewCancelledEvent(interview.getId(), interview.getApplicationId(),
                             interview.getRound().name(), reason, false));
                 }

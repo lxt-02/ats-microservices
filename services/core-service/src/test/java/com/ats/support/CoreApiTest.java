@@ -208,7 +208,7 @@ public abstract class CoreApiTest {
                 Map.of("notes.xlsx", Workbooks.keyValue(notes)));
     }
 
-    private void uploadTemplate() throws Exception {
+    protected void uploadTemplate() throws Exception {
         HttpResponse<String> active = send("GET", "/api/v1/interview-templates?active=true", recruiter(), null);
         if (!active.body().contains("\"id\":")) {
             scheduled(uploadFiles("/api/v1/interview-templates", token(1, "ADMIN"), Map.of(), "file",
