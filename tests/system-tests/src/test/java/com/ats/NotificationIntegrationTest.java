@@ -129,6 +129,7 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
 
         // UC-03.1 actionable email; the stored copy has no usable link
         long second = apply(jobId, email("second"));
+        moveTo(recruiter, second, "CV_SCREENING");
         mvc.perform(as(manager, post("/api/v1/notifications/hm-profile-share"))
                         .content("{\"applicationId\": " + second + "}"))
                 .andExpect(status().isForbidden());

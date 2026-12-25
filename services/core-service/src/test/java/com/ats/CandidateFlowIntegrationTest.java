@@ -131,6 +131,24 @@ class CandidateFlowIntegrationTest extends CoreApiTest {
     }
 
     @Test
+    void candidatesAreRejectedOnlyInARound() throws Exception {
+        String application = apply(publishedJob(1), email());
+        for (String next : List.of("CV_SCREENING", "CV_PASSED", "TECHNICAL_INTERVIEW")) {
+            boolean between = !"CV_PASSED".equals(next);
+            String before = send("GET", application, recruiter(), null).body();
+            assertEquals(!between, before.contains("\"REJECTED\""), before);
+            if (between) {
+                HttpResponse<String> refused = send("POST", application + "/move", recruiter(),
+                        "{\"toStatus\":\"REJECTED\"}");
+                assertEquals(409, refused.statusCode(), refused.body());
+                assertTrue(refused.body().contains("APPLICATION_R3"), refused.body());
+            }
+            move(application, next);
+        }
+        expect(send("POST", application + "/move", recruiter(), "{\"toStatus\":\"REJECTED\"}"), "REJECTED");
+    }
+
+    @Test
     void onlyTheHiringManagerRejectsAfterTheHmInterview() throws Exception {
         String application = apply(publishedJob(1), email());
         move(application, "CV_SCREENING", "CV_PASSED", "TECHNICAL_INTERVIEW", "TECH_PASSED", "HM_INTERVIEW");

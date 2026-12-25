@@ -150,7 +150,7 @@ Phân quyền dữ liệu (BRULE-01): recruiter/HM chỉ thấy đơn và CV thu
 ```
 NEW → CV_SCREENING → CV_PASSED → TECHNICAL_INTERVIEW → TECH_PASSED → HM_INTERVIEW → OFFERED → HIRED
                                                                                            ↘ OFFER_DECLINED
-Bất kỳ bước nào trước OFFERED → REJECTED          NEW / CV_SCREENING → TRANSFERRED (sang job khác)
+CV_SCREENING / TECHNICAL_INTERVIEW / HM_INTERVIEW → REJECTED     NEW / CV_SCREENING → TRANSFERRED (sang job khác)
 ```
 
 - Không được nhảy cóc (409 `APPLICATION_R3`, kèm danh sách `allowed`). `REJECTED` / `OFFER_DECLINED` chỉ quay lại
@@ -217,7 +217,7 @@ Bất kỳ bước nào trước OFFERED → REJECTED          NEW / CV_SCREENIN
 | Lên lịch / đổi lịch phỏng vấn | Thư mời ứng viên; vòng 2: người phỏng vấn kèm CV + mẫu Interview Notes; vòng 3: HM kèm CV |
 | Huỷ phỏng vấn | Người phỏng vấn; ứng viên nếu recruiter huỷ |
 | Recruiter bấm gửi | Kết quả vòng kỹ thuật (Pass/Fail), thư từ chối hàng loạt (bỏ qua ai đã nhận), thông báo tiến triển |
-| Recruiter chia sẻ hồ sơ | Email cho HM có nút Approve / Reject dùng 1 lần, hết hạn sau 48 giờ |
+| Recruiter chia sẻ hồ sơ | Email cho HM có nút Approve / Reject dùng 1 lần, hết hạn sau 48 giờ; Reject chỉ được ở `CV_SCREENING`, `TECHNICAL_INTERVIEW` (`EMAIL_R6`) |
 | Đăng ký / quên mật khẩu | Link xác minh email, link đặt lại mật khẩu |
 
 - Admin sửa mẫu (HTML, biến `{{candidateName}}`, `{{jobTitle}}`...). Mỗi lần lưu tăng version; biến không thuộc

@@ -10,7 +10,7 @@ import java.util.Set;
  * <pre>
  * NEW -> CV_SCREENING -> CV_PASSED -> TECHNICAL_INTERVIEW -> TECH_PASSED -> HM_INTERVIEW -> OFFERED -> HIRED
  *                                                                                                  -> OFFER_DECLINED
- * any non-terminal state before OFFERED -> REJECTED;  NEW / CV_SCREENING -> TRANSFERRED (BRULE-04)
+ * CV_SCREENING / TECHNICAL_INTERVIEW / HM_INTERVIEW -> REJECTED;  NEW / CV_SCREENING -> TRANSFERRED (BRULE-04)
  * </pre>
  */
 public enum ApplicationStatus {
@@ -27,11 +27,11 @@ public enum ApplicationStatus {
     REJECTED;
 
     private static final Map<ApplicationStatus, Set<ApplicationStatus>> NEXT = Map.of(
-            NEW, EnumSet.of(CV_SCREENING, REJECTED, TRANSFERRED),
+            NEW, EnumSet.of(CV_SCREENING, TRANSFERRED),
             CV_SCREENING, EnumSet.of(CV_PASSED, REJECTED, TRANSFERRED),
-            CV_PASSED, EnumSet.of(TECHNICAL_INTERVIEW, REJECTED),
+            CV_PASSED, EnumSet.of(TECHNICAL_INTERVIEW),
             TECHNICAL_INTERVIEW, EnumSet.of(TECH_PASSED, REJECTED),
-            TECH_PASSED, EnumSet.of(HM_INTERVIEW, REJECTED),
+            TECH_PASSED, EnumSet.of(HM_INTERVIEW),
             HM_INTERVIEW, EnumSet.of(OFFERED, REJECTED),
             OFFERED, EnumSet.of(HIRED, OFFER_DECLINED));
 
