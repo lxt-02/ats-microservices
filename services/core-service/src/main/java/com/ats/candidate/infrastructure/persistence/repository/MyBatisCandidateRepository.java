@@ -6,6 +6,7 @@ import com.ats.candidate.infrastructure.persistence.converter.CandidatePersisten
 import com.ats.candidate.infrastructure.persistence.mapper.CandidateMyBatisMapper;
 import com.ats.candidate.infrastructure.persistence.record.CandidateRecord;
 import com.ats.candidate.infrastructure.persistence.view.IdPairView;
+import com.ats.shared.exception.ConflictException;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -28,7 +29,10 @@ public class MyBatisCandidateRepository implements CandidateRepository {
         if (record.getId() == null) {
             mapper.insert(record);
         } else {
-            mapper.update(record);
+            if (mapper.update(record) == 0) {
+                // e.g. an application sent while the erasure was running: sent again, it makes a new candidate
+                throw new ConflictException("This profile has just been removed. Please try again.");
+            }
             mapper.deleteSkills(record.getId());
         }
         if (!candidate.getSkillIds().isEmpty()) {

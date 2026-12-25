@@ -3,6 +3,7 @@ package com.ats.candidate.application.service;
 import com.ats.candidate.application.event.ApplicationStatusChangedEvent;
 import com.ats.candidate.domain.aggregate.JobApplication;
 import com.ats.candidate.domain.enums.ApplicationStatus;
+import com.ats.candidate.domain.repository.CandidateRepository;
 import com.ats.candidate.domain.repository.JobApplicationRepository;
 import com.ats.candidate.domain.valueobject.StageTransition;
 import com.ats.job.application.contract.JobOpenings;
@@ -20,18 +21,22 @@ import java.util.List;
 public class ApplicationWorkflow {
 
     private final JobApplicationRepository applicationRepository;
+    private final CandidateRepository candidateRepository;
     private final ApplicationEventPublisher events;
     private final JobOpenings jobOpenings;
 
-    public ApplicationWorkflow(JobApplicationRepository applicationRepository, ApplicationEventPublisher events,
-                               JobOpenings jobOpenings) {
+    public ApplicationWorkflow(JobApplicationRepository applicationRepository, CandidateRepository candidateRepository,
+                               ApplicationEventPublisher events, JobOpenings jobOpenings) {
         this.applicationRepository = applicationRepository;
+        this.candidateRepository = candidateRepository;
         this.events = events;
         this.jobOpenings = jobOpenings;
     }
 
+    /** Applications of erased candidates are only left for the reports. */
     public JobApplication load(Long applicationId) {
         return applicationRepository.findById(applicationId)
+                .filter(application -> candidateRepository.findById(application.getCandidateId()).isPresent())
                 .orElseThrow(() -> new ResourceNotFoundException("Application not found: " + applicationId));
     }
 
@@ -48,6 +53,15 @@ public class ApplicationWorkflow {
     }
 
     public JobApplication save(JobApplication application) {
+        return save(application, true);
+    }
+
+    /** Without an email to the candidate, e.g. no rejection letter while their data is erased. */
+    public JobApplication saveSilently(JobApplication application) {
+        return save(application, false);
+    }
+
+    private JobApplication save(JobApplication application, boolean informCandidate) {
         List<StageTransition> transitions = application.getNewTransitions();
         JobApplication saved = applicationRepository.save(application);
         if (transitions.stream().anyMatch(transition -> transition.toStatus() == ApplicationStatus.HIRED)) {
@@ -57,7 +71,7 @@ public class ApplicationWorkflow {
             if (transition.fromStatus() != null) {
                 events.publishEvent(new ApplicationStatusChangedEvent(saved.getId(), saved.getJobId(),
                         saved.getCandidateId(), transition.fromStatus().name(), transition.toStatus().name(),
-                        transition.note(), transition.movedBy(), transition.movedAt()));
+                        transition.note(), transition.movedBy(), transition.movedAt(), informCandidate));
             }
         }
         return saved;

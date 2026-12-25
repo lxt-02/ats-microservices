@@ -88,13 +88,17 @@ public class CandidateController {
         return ApiResponse.success(OK, updateCandidateProfileUseCase.execute(request.toCommand(id), user));
     }
 
-    /** UC-02.3: form fields {@code files} (one or more) and optional {@code jobId}. */
+    /**
+     * UC-02.3: form fields {@code files} (one or more), optional {@code jobId}, and {@code candidatesAgreed}: the
+     * recruiter confirms that every candidate has agreed to the privacy notice (SRS 3.11.1).
+     */
     @PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<ImportCvsResponse> importCvs(@RequestPart("files") List<MultipartFile> files,
                                                     @RequestParam(required = false) Long jobId,
+                                                    @RequestParam(defaultValue = "false") boolean candidatesAgreed,
                                                     CurrentUser user) {
-        return ApiResponse.success(OK, importCandidateCvsUseCase.execute(ImportCvsRequest.toCommand(files, jobId),
-                user));
+        return ApiResponse.success(OK, importCandidateCvsUseCase.execute(ImportCvsRequest.toCommand(files, jobId,
+                candidatesAgreed), user));
     }
 
     @GetMapping("/{id}/cvs/{cvId}/file")

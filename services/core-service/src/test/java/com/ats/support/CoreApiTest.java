@@ -154,10 +154,22 @@ public abstract class CoreApiTest {
 
     /** Applies on the Career Site; returns the path of the application. */
     protected String apply(String job, String email) throws Exception {
-        HttpResponse<String> response = upload(job.replace("/api/v1/jobs", "/api/v1/public/jobs") + "/applications",
-                null, Map.of("fullName", "Test Candidate", "email", email), "cv", List.of("sample-cv.pdf"));
+        return apply(job, email, Map.of());
+    }
+
+    protected String apply(String job, String email, Map<String, String> otherFields) throws Exception {
+        HttpResponse<String> response = submit(job, email, otherFields);
         assertEquals(201, response.statusCode(), response.body());
         return "/api/v1/applications/" + number(response, "applicationId");
+    }
+
+    protected HttpResponse<String> submit(String job, String email, Map<String, String> otherFields)
+            throws Exception {
+        Map<String, String> fields = new LinkedHashMap<>(
+                Map.of("fullName", "Test Candidate", "email", email, "privacyConsent", "true"));
+        fields.putAll(otherFields);
+        return upload(job.replace("/api/v1/jobs", "/api/v1/public/jobs") + "/applications", null, fields, "cv",
+                List.of("sample-cv.pdf"));
     }
 
     /** Kanban moves by the recruiter, in order. */

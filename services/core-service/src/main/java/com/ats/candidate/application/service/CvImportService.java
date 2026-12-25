@@ -12,6 +12,7 @@ import com.ats.candidate.domain.repository.JobApplicationRepository;
 import com.ats.candidate.domain.valueobject.CvFile;
 import com.ats.candidate.domain.valueobject.UtmTracking;
 import com.ats.job.application.contract.JobInfo;
+import com.ats.privacy.application.contract.PrivacyConsents;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,14 +26,17 @@ public class CvImportService {
     private final CandidateRepository candidateRepository;
     private final JobApplicationRepository applicationRepository;
     private final CvIntakeService cvIntake;
+    private final PrivacyConsents consents;
     private final ApplicationEventPublisher events;
     private final CandidateClock clock;
 
     public CvImportService(CandidateRepository candidateRepository, JobApplicationRepository applicationRepository,
-                           CvIntakeService cvIntake, ApplicationEventPublisher events, CandidateClock clock) {
+                           CvIntakeService cvIntake, PrivacyConsents consents, ApplicationEventPublisher events,
+                           CandidateClock clock) {
         this.candidateRepository = candidateRepository;
         this.applicationRepository = applicationRepository;
         this.cvIntake = cvIntake;
+        this.consents = consents;
         this.events = events;
         this.clock = clock;
     }
@@ -42,6 +46,7 @@ public class CvImportService {
         CvFile cvFile = CvFile.validate(file.fileName(), file.content());
         Instant now = clock.now();
         Candidate candidate = candidateRepository.save(Candidate.fromImportedCv(actor, now));
+        consents.record(candidate.getId(), false, actor, now);
         Cv cv = cvIntake.accept(candidate.getId(), cvFile, file.content(), actor);
 
         Long applicationId = null;

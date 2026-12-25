@@ -78,6 +78,13 @@ public class MyBatisOfferRepository implements OfferRepository, OfferLinkReposit
     }
 
     @Override
+    public void eraseNotes(Long applicationId) {
+        mapper.eraseNotes(applicationId);
+        mapper.eraseApprovalComments(applicationId);
+        mapper.eraseTransitionNotes(applicationId);
+    }
+
+    @Override
     public List<Offer> findWaitingFor(Long approverUserId) {
         return toAggregates(mapper.findWaitingFor(approverUserId));
     }

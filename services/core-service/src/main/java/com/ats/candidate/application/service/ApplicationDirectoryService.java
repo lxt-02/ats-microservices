@@ -21,7 +21,6 @@ import com.ats.candidate.domain.valueobject.HiringDecision;
 import com.ats.candidate.domain.valueobject.ParsedCvData;
 import com.ats.job.application.contract.SkillCatalog;
 import com.ats.job.application.contract.SkillInfo;
-import com.ats.shared.exception.ResourceNotFoundException;
 import com.ats.shared.security.CurrentUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -138,8 +137,10 @@ public class ApplicationDirectoryService implements ApplicationDirectory {
     }
 
     private ApplicationInfo toInfo(JobApplication application, Map<ApplicationStatus, String> stageNames) {
-        Candidate candidate = candidateRepository.findById(application.getCandidateId())
-                .orElseThrow(() -> new ResourceNotFoundException("Candidate not found: " + application.getCandidateId()));
+        Candidate candidate = candidateRepository.findById(application.getCandidateId()).orElse(null);
+        if (candidate == null) {
+            return erased(application, stageNames);
+        }
         List<String> skills = skillCatalog.findByIds(candidate.getSkillIds()).values().stream()
                 .map(SkillInfo::name).sorted(String.CASE_INSENSITIVE_ORDER).toList();
         List<String> experience = application.getCvId() == null ? List.of() : cvRepository.findById(application.getCvId())
@@ -153,6 +154,16 @@ public class ApplicationDirectoryService implements ApplicationDirectory {
                 candidate.getPhone(), application.getCvId(), application.getStatus().name(),
                 stageNames.getOrDefault(application.getStatus(), application.getStatus().name()),
                 application.getAppliedAt(), skills, experience);
+    }
+
+    /** BRULE-28: the history of the application stays, without the person. */
+    private ApplicationInfo erased(JobApplication application, Map<ApplicationStatus, String> stageNames) {
+        return new ApplicationInfo(application.getId(),
+                JobApplication.code(application.getId(), application.getAppliedAt(), clock.zone()),
+                application.getJobId(), application.getCandidateId(), "Erased candidate", null, null, null,
+                application.getStatus().name(),
+                stageNames.getOrDefault(application.getStatus(), application.getStatus().name()),
+                application.getAppliedAt(), List.of(), List.of());
     }
 
     private Map<ApplicationStatus, String> stageNames() {

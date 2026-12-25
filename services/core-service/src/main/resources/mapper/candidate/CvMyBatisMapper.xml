@@ -29,7 +29,7 @@
                parsed_at     = #{parsedAt},
                updated_at    = #{updatedAt},
                updated_by    = #{updatedBy}
-         WHERE id = #{id}
+         WHERE id = #{id} AND is_deleted = FALSE
     </update>
 
     <select id="findPendingIds" resultType="long">

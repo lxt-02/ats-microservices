@@ -35,4 +35,10 @@ public interface InterviewMyBatisMapper {
                       @Param("until") Instant until);
 
     Instant findPlannedAt(@Param("id") Long id);
+
+    int eraseTexts(@Param("candidateId") Long candidateId, @Param("now") Instant now);
+
+    List<InterviewRecord> findWithFile(@Param("candidateId") Long candidateId);
+
+    int forgetFile(@Param("id") Long id);
 }

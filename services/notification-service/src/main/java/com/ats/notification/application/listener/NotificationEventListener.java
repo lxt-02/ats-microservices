@@ -49,7 +49,8 @@ public class NotificationEventListener {
     @Async
     @TransactionalEventListener(fallbackExecution = true)
     public void on(ApplicationStatusChangedEvent event) {
-        if (!"REJECTED".equals(event.toStatus()) || !settings.isAutoRejectionLetter()) {
+        if (!"REJECTED".equals(event.toStatus()) || !event.candidateInformed()
+                || !settings.isAutoRejectionLetter()) {
             return;
         }
         safely("rejection letter", () -> composer.application(event.applicationId())
