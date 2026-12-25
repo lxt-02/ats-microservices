@@ -27,7 +27,9 @@ public record JobFormCommand(
         JobPriority priority,
         Boolean requiresApproval,
         String utmSource,
-        String utmMedium
+        String utmMedium,
+        Set<Long> preferredSkillIds,
+        Integer minExperienceYears
 ) {
 
     public JobDetails toDetails() {
@@ -35,6 +37,7 @@ public record JobFormCommand(
                 positionsCount == null ? 1 : positionsCount,
                 new SalaryRange(salaryMin, salaryMax, salaryCurrency),
                 description, skillIds, hiringManagerId, deadline, priority,
-                requiresApproval == null || requiresApproval, utmSource, utmMedium);
+                requiresApproval == null || requiresApproval, utmSource, utmMedium,
+                preferredSkillIds, minExperienceYears);
     }
 }

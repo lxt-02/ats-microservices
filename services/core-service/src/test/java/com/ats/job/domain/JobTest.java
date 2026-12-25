@@ -31,12 +31,12 @@ class JobTest {
     private static JobDetails details(String title, boolean requiresApproval, LocalDate deadline) {
         return new JobDetails(title, 1L, EmploymentType.FULL_TIME, "Hanoi", 2,
                 new SalaryRange(new BigDecimal("1000"), new BigDecimal("2000"), SalaryCurrency.USD),
-                "<p>Build things</p>", Set.of(1L, 2L), 7L, deadline, null, requiresApproval, null, null);
+                "<p>Build things</p>", Set.of(1L, 2L), 7L, deadline, null, requiresApproval, null, null, null, null);
     }
 
     private static JobDetails incomplete() {
         return new JobDetails("Draft only", null, null, null, 1, null, null, null, null, null, null, true, null,
-                null);
+                null, null, null);
     }
 
     private static String rule(Runnable action) {
@@ -90,7 +90,7 @@ class JobTest {
 
         assertEquals("JOB_R4", rule(() -> job.revise(details("Renamed", false, null), "5", TODAY, NOW)));
         JobDetails newSalary = new JobDetails("Java Dev", 1L, EmploymentType.FULL_TIME, "Hanoi", 3, null,
-                "<p>Updated</p>", Set.of(1L), 7L, null, null, false, null, null);
+                "<p>Updated</p>", Set.of(1L), 7L, null, null, false, null, null, null, null);
         job.revise(newSalary, "5", TODAY, NOW);
         assertEquals(3, job.getDetails().positionsCount());
 
@@ -147,7 +147,7 @@ class JobTest {
     @Test
     void descriptionIsSanitized() {
         JobDetails withScript = new JobDetails("T", 1L, null, null, 1, null,
-                "<p>Hi</p><script>alert(1)</script>", Set.of(), null, null, null, true, null, null);
+                "<p>Hi</p><script>alert(1)</script>", Set.of(), null, null, null, true, null, null, null, null);
         assertEquals("<p>Hi</p>", withScript.description());
     }
 
@@ -160,7 +160,8 @@ class JobTest {
         JobDetails d = details("Java Dev", true, null);
         return new JobDetails(d.title(), d.departmentId(), d.employmentType(), d.location(), openings, d.salary(),
                 d.description(), d.skillIds(), d.hiringManagerId(), d.deadline(), d.priority(),
-                d.requiresApproval(), d.utmSource(), d.utmMedium());
+                d.requiresApproval(), d.utmSource(), d.utmMedium(), d.preferredSkillIds(),
+                d.minExperienceYears());
     }
 
     @Test

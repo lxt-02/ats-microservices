@@ -3,6 +3,7 @@ package com.ats.candidate.domain.service;
 import com.ats.candidate.domain.valueobject.ParsedCvData;
 
 import java.text.Normalizer;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -60,9 +61,10 @@ public class CvDataExtractor {
 
     /**
      * @param text   plain text of the CV
-     * @param skills skill names to look for (from the skill master data)
+     * @param skills names to look for and the skill each one stands for (ReactJS: React)
+     * @param now    end of a job that the CV calls current
      */
-    public Result extract(String text, Set<String> skills) {
+    public Result extract(String text, Map<String, String> skills, YearMonth now) {
         List<String> lines = text.lines()
                 .map(line -> line.replace(' ', ' ').strip())
                 .filter(line -> !line.isEmpty())
@@ -71,12 +73,13 @@ public class CvDataExtractor {
         String email = firstMatch(EMAIL, text);
         String phone = findPhone(text);
         String fullName = findName(lines);
-        List<String> foundSkills = findSkills(text, skills);
+        List<String> foundSkills = findSkills(text, skills.keySet()).stream().map(skills::get).distinct().toList();
         Map<Section, List<String>> sections = sections(lines);
 
         ParsedCvData data = new ParsedCvData(fullName, email == null ? null : email.toLowerCase(Locale.ROOT), phone,
-                foundSkills, sections.getOrDefault(Section.EDUCATION, List.of()),
-                sections.getOrDefault(Section.EXPERIENCE, List.of()));
+                foundSkills, limit(sections.get(Section.EDUCATION)),
+                limit(sections.get(Section.EXPERIENCE)),
+                WorkPeriods.totalMonths(sections.getOrDefault(Section.EXPERIENCE, List.of()), now));
 
         List<String> missing = new ArrayList<>();
         if (fullName == null) {
@@ -196,13 +199,15 @@ public class CvDataExtractor {
                 continue;
             }
             if (current == Section.EDUCATION || current == Section.EXPERIENCE) {
-                List<String> content = sections.computeIfAbsent(current, key -> new ArrayList<>());
-                if (content.size() < MAX_SECTION_LINES) {
-                    content.add(line.length() > MAX_LINE_LENGTH ? line.substring(0, MAX_LINE_LENGTH) : line);
-                }
+                sections.computeIfAbsent(current, key -> new ArrayList<>()).add(line);
             }
         }
         return sections;
+    }
+
+    private static List<String> limit(List<String> lines) {
+        return lines == null ? List.of() : lines.stream().limit(MAX_SECTION_LINES)
+                .map(line -> line.length() > MAX_LINE_LENGTH ? line.substring(0, MAX_LINE_LENGTH) : line).toList();
     }
 
     private static String normalizeHeading(String line) {

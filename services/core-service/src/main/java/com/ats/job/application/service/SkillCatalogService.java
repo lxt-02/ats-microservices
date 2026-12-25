@@ -61,6 +61,6 @@ public class SkillCatalogService implements SkillCatalog {
     }
 
     private static SkillInfo toInfo(Skill skill) {
-        return new SkillInfo(skill.getId(), skill.getName(), skill.getCategory());
+        return new SkillInfo(skill.getId(), skill.getName(), skill.getCategory(), skill.getAlternativeNames());
     }
 }

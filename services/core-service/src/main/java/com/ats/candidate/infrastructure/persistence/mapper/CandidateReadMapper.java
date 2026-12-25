@@ -3,6 +3,7 @@ package com.ats.candidate.infrastructure.persistence.mapper;
 import com.ats.candidate.infrastructure.persistence.view.ApplicationItemView;
 import com.ats.candidate.infrastructure.persistence.view.CandidateItemView;
 import com.ats.candidate.infrastructure.persistence.view.IdPairView;
+import com.ats.candidate.infrastructure.persistence.view.MatchingRowView;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -27,6 +28,13 @@ public interface CandidateReadMapper {
 
     /** keyId = job id, valueId = number of applications. */
     List<IdPairView> countApplicationsByJobIds(@Param("jobIds") Collection<Long> jobIds);
+
+    List<MatchingRowView> findForMatching(@Param("applicationIds") Collection<Long> applicationIds);
+
+    /** {@code candidateIds} may be null. */
+    List<MatchingRowView> findPastCandidates(@Param("jobId") Long jobId, @Param("skillIds") Collection<Long> skillIds,
+                                             @Param("candidateIds") Collection<Long> candidateIds,
+                                             @Param("f") Map<String, Object> visibility);
 
     List<Long> findVisibleCvIds(@Param("candidateId") Long candidateId, @Param("f") Map<String, Object> filter);
 }

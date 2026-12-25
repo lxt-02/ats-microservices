@@ -3,6 +3,8 @@ package com.ats.job.infrastructure.persistence.converter;
 import com.ats.job.domain.aggregate.Skill;
 import com.ats.job.infrastructure.persistence.record.SkillRecord;
 
+import java.util.List;
+
 public final class SkillPersistenceConverter {
 
     private SkillPersistenceConverter() {
@@ -20,8 +22,8 @@ public final class SkillPersistenceConverter {
         return record;
     }
 
-    public static Skill toAggregate(SkillRecord record) {
-        return Skill.restore(record.getId(), record.getSkillName(), record.getCategory(), record.getCreatedAt(),
-                record.getCreatedBy());
+    public static Skill toAggregate(SkillRecord record, List<String> alternativeNames) {
+        return Skill.restore(record.getId(), record.getSkillName(), record.getCategory(), alternativeNames,
+                record.getCreatedAt(), record.getCreatedBy());
     }
 }

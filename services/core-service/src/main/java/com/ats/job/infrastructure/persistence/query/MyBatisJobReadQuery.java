@@ -95,7 +95,7 @@ public class MyBatisJobReadQuery implements JobReadQuery {
         return mapper.findSkillsByJobIds(jobIds).stream()
                 .collect(Collectors.groupingBy(JobSkillView::getJobId, LinkedHashMap::new,
                         Collectors.mapping(view -> new SkillInfo(view.getSkillId(), view.getSkillName(),
-                                view.getCategory()), Collectors.toList())));
+                                view.getCategory(), List.of()), Collectors.toList())));
     }
 
     @Override

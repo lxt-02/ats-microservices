@@ -40,6 +40,7 @@ public final class JobPersistenceConverter {
         record.setRejectionReason(job.getRejectionReason());
         record.setUtmSource(details.utmSource());
         record.setUtmMedium(details.utmMedium());
+        record.setMinExperienceYears(details.minExperienceYears());
         record.setPublishedAt(job.getPublishedAt());
         record.setClosedAt(job.getClosedAt());
         record.setCreatedAt(job.getCreatedAt());
@@ -54,7 +55,7 @@ public final class JobPersistenceConverter {
         return record;
     }
 
-    public static Job toAggregate(JobRecord record, Set<Long> skillIds) {
+    public static Job toAggregate(JobRecord record, Set<Long> skillIds, Set<Long> preferredSkillIds) {
         // Rows are trusted: they were validated when written, so the description is not sanitized twice
         // in a way that could change it (sanitizing sanitized HTML is idempotent).
         JobDetails details = new JobDetails(
@@ -72,7 +73,9 @@ public final class JobPersistenceConverter {
                 record.getPriority() == null ? null : JobPriority.valueOf(record.getPriority()),
                 record.isRequiresApproval(),
                 record.getUtmSource(),
-                record.getUtmMedium());
+                record.getUtmMedium(),
+                preferredSkillIds,
+                record.getMinExperienceYears());
         return Job.restore(record.getId(), record.getRecruiterId(), details, JobStatus.valueOf(record.getStatus()),
                 record.getApprovedBy(), record.getApprovedAt(), record.getRejectionReason(), record.getPublishedAt(),
                 record.getClosedAt(), record.getCreatedAt(), record.getUpdatedAt(), record.getCreatedBy(),

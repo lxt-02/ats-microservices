@@ -28,6 +28,8 @@ public class Candidate {
     private boolean duplicate;
     private Long duplicateOfId;
     private Set<Long> skillIds;
+    private Integer experienceMonths;
+    private boolean experienceEntered;
     private final Instant createdAt;
     private Instant updatedAt;
     private final String createdBy;
@@ -37,8 +39,8 @@ public class Candidate {
 
     private Candidate(Long id, Long userId, String fullName, String email, String phone, CandidateStatus status,
                       String source, UtmTracking utm, boolean duplicate, Long duplicateOfId, Set<Long> skillIds,
-                      Instant createdAt, Instant updatedAt, String createdBy, String updatedBy, boolean deleted,
-                      Instant deletedAt) {
+                      Integer experienceMonths, boolean experienceEntered, Instant createdAt,
+                      Instant updatedAt, String createdBy, String updatedBy, boolean deleted, Instant deletedAt) {
         this.id = id;
         this.userId = userId;
         this.fullName = clean(fullName);
@@ -50,6 +52,8 @@ public class Candidate {
         this.duplicate = duplicate;
         this.duplicateOfId = duplicateOfId;
         this.skillIds = skillIds == null ? new HashSet<>() : new HashSet<>(skillIds);
+        this.experienceMonths = experienceMonths;
+        this.experienceEntered = experienceEntered;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.createdBy = createdBy;
@@ -68,21 +72,23 @@ public class Candidate {
             throw new IllegalArgumentException("Email is required");
         }
         return new Candidate(null, null, fullName, email, phone, CandidateStatus.ACTIVE, source, utm, false, null,
-                Set.of(), now, now, actor, actor, false, null);
+                Set.of(), null, false, now, now, actor, actor, false, null);
     }
 
     /** Recruiter CV import: the profile is filled in by the parser. */
     public static Candidate fromImportedCv(String actor, Instant now) {
         return new Candidate(null, null, null, null, null, CandidateStatus.ACTIVE, "IMPORT", UtmTracking.none(),
-                false, null, Set.of(), now, now, actor, actor, false, null);
+                false, null, Set.of(), null, false, now, now, actor, actor, false, null);
     }
 
     public static Candidate restore(Long id, Long userId, String fullName, String email, String phone,
                                     CandidateStatus status, String source, UtmTracking utm, boolean duplicate,
-                                    Long duplicateOfId, Set<Long> skillIds, Instant createdAt, Instant updatedAt,
+                                    Long duplicateOfId, Set<Long> skillIds, Integer experienceMonths,
+                                    boolean experienceEntered, Instant createdAt, Instant updatedAt,
                                     String createdBy, String updatedBy, boolean deleted, Instant deletedAt) {
         return new Candidate(id, userId, fullName, email, phone, status, source, utm, duplicate, duplicateOfId,
-                skillIds, createdAt, updatedAt, createdBy, updatedBy, deleted, deletedAt);
+                skillIds, experienceMonths, experienceEntered, createdAt, updatedAt, createdBy, updatedBy,
+                deleted, deletedAt);
     }
 
     /** A returning applicant: keep the latest name and phone they typed. */
@@ -96,7 +102,10 @@ public class Candidate {
         touch(actor, now);
     }
 
-    /** Fills empty profile fields from the parsed CV and adds the recognised skills. */
+    /**
+     * Fills empty profile fields from the parsed CV and adds the recognised skills. The experience follows the latest
+     * CV unless a recruiter has entered it.
+     */
     public void applyParsedCv(ParsedCvData data, Set<Long> recognisedSkillIds, String actor, Instant now) {
         if (fullName == null && data.fullName() != null) {
             fullName = clean(data.fullName());
@@ -108,6 +117,9 @@ public class Candidate {
             phone = clean(data.phone());
         }
         skillIds.addAll(recognisedSkillIds);
+        if (!experienceEntered && data.experienceMonths() != null) {
+            experienceMonths = data.experienceMonths();
+        }
         touch(actor, now);
     }
 
@@ -118,6 +130,13 @@ public class Candidate {
         email = normalizeEmail(newEmail);
         phone = clean(newPhone);
         skillIds = newSkillIds == null ? new HashSet<>() : new HashSet<>(newSkillIds);
+        touch(actor, now);
+    }
+
+    /** UC-02.22, 2a: the value of a recruiter stays when another CV is parsed. */
+    public void enterExperience(int months, String actor, Instant now) {
+        experienceMonths = months;
+        experienceEntered = true;
         touch(actor, now);
     }
 
@@ -195,6 +214,14 @@ public class Candidate {
 
     public Set<Long> getSkillIds() {
         return Set.copyOf(skillIds);
+    }
+
+    public Integer getExperienceMonths() {
+        return experienceMonths;
+    }
+
+    public boolean isExperienceEntered() {
+        return experienceEntered;
     }
 
     public Instant getCreatedAt() {

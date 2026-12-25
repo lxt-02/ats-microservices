@@ -15,6 +15,8 @@ public interface JobDirectory {
     /** Only for offers: salaries are not part of {@link JobInfo}. */
     Optional<JobSalary> findSalary(Long jobId);
 
+    Optional<JobRequirements> findRequirements(Long jobId);
+
     /** Jobs where the user is the assigned recruiter or the hiring manager (BRULE-01 / BRULE-05 scope). */
     Set<Long> findJobIdsAssignedTo(Long userId);
 }

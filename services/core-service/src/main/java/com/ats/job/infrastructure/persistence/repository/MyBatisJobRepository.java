@@ -14,7 +14,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @Repository
@@ -39,9 +38,9 @@ public class MyBatisJobRepository implements JobRepository {
             mapper.deleteSkills(record.getId());
         }
         if (!job.getSkillIds().isEmpty()) {
-            mapper.insertSkills(record.getId(), job.getSkillIds());
+            mapper.insertSkills(record.getId(), job.getSkillIds(), job.getDetails().preferredSkillIds());
         }
-        return JobPersistenceConverter.toAggregate(record, job.getSkillIds());
+        return JobPersistenceConverter.toAggregate(record, job.getSkillIds(), job.getDetails().preferredSkillIds());
     }
 
     @Override
@@ -78,12 +77,18 @@ public class MyBatisJobRepository implements JobRepository {
         if (records.isEmpty()) {
             return List.of();
         }
-        Map<Long, Set<Long>> skills = mapper.findSkillIdsByJobIds(records.stream().map(JobRecord::getId).toList())
-                .stream()
-                .collect(Collectors.groupingBy(JobSkillView::getJobId,
-                        Collectors.mapping(JobSkillView::getSkillId, Collectors.toSet())));
+        Map<Long, List<JobSkillView>> skills = mapper
+                .findSkillLevelsByJobIds(records.stream().map(JobRecord::getId).toList()).stream()
+                .collect(Collectors.groupingBy(JobSkillView::getJobId));
         return records.stream()
-                .map(record -> JobPersistenceConverter.toAggregate(record, skills.getOrDefault(record.getId(), Set.of())))
+                .map(record -> toAggregate(record, skills.getOrDefault(record.getId(), List.of())))
                 .toList();
+    }
+
+    private static Job toAggregate(JobRecord record, List<JobSkillView> skills) {
+        return JobPersistenceConverter.toAggregate(record,
+                skills.stream().map(JobSkillView::getSkillId).collect(Collectors.toSet()),
+                skills.stream().filter(JobSkillView::isPreferred).map(JobSkillView::getSkillId)
+                        .collect(Collectors.toSet()));
     }
 }

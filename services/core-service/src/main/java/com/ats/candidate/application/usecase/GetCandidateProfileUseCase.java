@@ -1,5 +1,6 @@
 package com.ats.candidate.application.usecase;
 
+import com.ats.candidate.application.contract.ExperienceYears;
 import com.ats.candidate.application.port.out.CandidateReadQuery;
 import com.ats.candidate.application.port.out.CandidateReadQuery.ApplicationRow;
 import com.ats.candidate.application.query.CandidateVisibility;
@@ -75,7 +76,8 @@ public class GetCandidateProfileUseCase {
         return new CandidateProfileResponse(candidate.getId(), candidate.getFullName(), candidate.getEmail(),
                 candidate.getPhone(), candidate.getStatus().name(), candidate.getSource(),
                 candidate.getUtm().source(), candidate.getUtm().medium(), candidate.getUtm().campaign(),
-                candidate.isDuplicate(), candidate.getDuplicateOfId(), skills, cvs, applications,
+                candidate.isDuplicate(), candidate.getDuplicateOfId(), skills,
+                ExperienceYears.ofMonths(candidate.getExperienceMonths()), cvs, applications,
                 candidate.getCreatedAt(), candidate.getUpdatedAt(), candidate.getCreatedBy());
     }
 }

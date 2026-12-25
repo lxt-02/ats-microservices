@@ -104,7 +104,7 @@ public class MyBatisCandidateReadQuery implements CandidateReadQuery {
                 .collect(Collectors.toMap(IdPairView::getKeyId, IdPairView::getValueId));
     }
 
-    private static Map<String, Object> visibilityFilter(CandidateVisibility visibility) {
+    static Map<String, Object> visibilityFilter(CandidateVisibility visibility) {
         Map<String, Object> filter = new HashMap<>();
         filter.put("restricted", !visibility.all());
         filter.put("createdBy", visibility.createdBy());

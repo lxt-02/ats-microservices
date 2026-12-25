@@ -2,7 +2,7 @@ package com.ats.job.application.service;
 
 import com.ats.job.application.port.out.JobApplicationCounter;
 import com.ats.job.application.response.JobResponse;
-import com.ats.job.application.response.SkillResponse;
+import com.ats.job.application.response.JobSkillResponse;
 import com.ats.job.domain.aggregate.Job;
 import com.ats.job.domain.repository.SkillRepository;
 import com.ats.organization.application.contract.DepartmentDirectory;
@@ -33,10 +33,11 @@ public class JobResponseAssembler {
     public JobResponse toResponse(Job job) {
         String departmentName = job.getDepartmentId() == null ? null
                 : departmentDirectory.findNames(Set.of(job.getDepartmentId())).get(job.getDepartmentId());
-        List<SkillResponse> skills = job.getSkillIds().isEmpty() ? List.of()
+        List<JobSkillResponse> skills = job.getSkillIds().isEmpty() ? List.of()
                 : skillRepository.findByIds(job.getSkillIds()).stream()
-                .map(SkillResponse::from)
-                .sorted(Comparator.comparing(SkillResponse::name, String.CASE_INSENSITIVE_ORDER))
+                .map(skill -> JobSkillResponse.of(skill,
+                        job.getDetails().preferredSkillIds().contains(skill.getId())))
+                .sorted(Comparator.comparing(JobSkillResponse::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
         long applications = job.getId() == null ? 0
                 : applicationCounter.countByJobIds(Set.of(job.getId())).getOrDefault(job.getId(), 0L);

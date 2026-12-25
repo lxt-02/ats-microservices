@@ -15,7 +15,13 @@
     </insert>
 
     <select id="findActiveByLowerName" resultMap="skillRecord">
-        SELECT <include refid="columns"/> FROM skills WHERE LOWER(skill_name) = #{name} AND is_deleted = FALSE
+        SELECT <include refid="columns"/> 
+          FROM skills
+         WHERE is_deleted = FALSE
+           AND (LOWER(skill_name) = #{name}
+                OR id IN (SELECT skill_id FROM skill_alternative_names WHERE name_key = #{name}))
+         ORDER BY id
+         LIMIT 1
     </select>
 
     <select id="findAllActive" resultMap="skillRecord">
@@ -28,4 +34,20 @@
          WHERE is_deleted = FALSE
            AND id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
+
+    <select id="findAlternativeNames" resultType="com.ats.job.infrastructure.persistence.view.SkillNameView">
+        SELECT skill_id, alternative_name
+          FROM skill_alternative_names
+         WHERE skill_id IN <foreach collection="skillIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY name_key
+    </select>
+
+    <delete id="deleteAlternativeNames">
+        DELETE FROM skill_alternative_names WHERE skill_id = #{skillId}
+    </delete>
+
+    <insert id="insertAlternativeName">
+        INSERT INTO skill_alternative_names (name_key, skill_id, alternative_name)
+        VALUES (#{key}, #{skillId}, #{name})
+    </insert>
 </mapper>

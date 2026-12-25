@@ -2,6 +2,7 @@ package com.ats.job.application.service;
 
 import com.ats.job.application.contract.JobDirectory;
 import com.ats.job.application.contract.JobInfo;
+import com.ats.job.application.contract.JobRequirements;
 import com.ats.job.application.contract.JobSalary;
 import com.ats.job.application.port.out.JobReadQuery;
 import com.ats.job.domain.aggregate.Job;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -55,6 +57,17 @@ public class JobDirectoryService implements JobDirectory {
     public Optional<JobSalary> findSalary(Long jobId) {
         return jobRepository.findById(jobId).map(Job::getSalary)
                 .map(salary -> new JobSalary(salary.min(), salary.max(), salary.currency().name()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<JobRequirements> findRequirements(Long jobId) {
+        return jobRepository.findById(jobId).map(Job::getDetails).map(details -> {
+            Set<Long> required = new HashSet<>(details.skillIds());
+            required.removeAll(details.preferredSkillIds());
+            return new JobRequirements(jobId, required, details.preferredSkillIds(),
+                    details.minExperienceYears() == null ? 0 : details.minExperienceYears());
+        });
     }
 
     @Override

@@ -46,6 +46,7 @@
     <update id="eraseCandidate">
         UPDATE candidates
            SET full_name = NULL, email = NULL, phone = NULL, phone_key = NULL, user_id = NULL,
+               experience_months = NULL,
                is_deleted = TRUE, deleted_at = #{now}, erased_at = #{now}, updated_at = #{now}, updated_by = 'privacy'
          WHERE id = #{id}
     </update>

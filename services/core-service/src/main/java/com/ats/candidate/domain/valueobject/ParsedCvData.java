@@ -2,14 +2,18 @@ package com.ats.candidate.domain.valueobject;
 
 import java.util.List;
 
-/** Structured data extracted from a CV (Full Name, Email, Phone, Skills, Education, Work Experience). */
+/**
+ * Structured data extracted from a CV (Full Name, Email, Phone, Skills, Education, Work Experience). {@code experienceMonths} is null when no
+ * work period could be read.
+ */
 public record ParsedCvData(
         String fullName,
         String email,
         String phone,
         List<String> skills,
         List<String> education,
-        List<String> experience
+        List<String> experience,
+        Integer experienceMonths
 ) {
 
     public ParsedCvData {
@@ -19,6 +23,6 @@ public record ParsedCvData(
     }
 
     public static ParsedCvData empty() {
-        return new ParsedCvData(null, null, null, List.of(), List.of(), List.of());
+        return new ParsedCvData(null, null, null, List.of(), List.of(), List.of(), null);
     }
 }
