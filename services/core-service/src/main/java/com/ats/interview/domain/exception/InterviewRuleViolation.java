@@ -98,6 +98,40 @@ public final class InterviewRuleViolation {
                 Map.of("applicationId", applicationId, "scheduledAt", time.toString()));
     }
 
+    /** The same rule for a slot that is published. */
+    public static RuleViolationException interviewerBusy(Instant time) {
+        return new RuleViolationException("INTERVIEW_R12", "The interviewer is busy at " + TIME.format(time)
+                + ". Please choose another time.", false, Map.of("scheduledAt", time.toString()));
+    }
+
+    /** SLOT_R1 (MSG-SLOT-001): somebody else was faster. */
+    public static RuleViolationException slotTaken() {
+        return new RuleViolationException("SLOT_R1", "This time has just been taken. Please choose another one.",
+                false);
+    }
+
+    /** SLOT_R2 (SCR-SLOT-001): the slots cannot be generated or published like this. */
+    public static RuleViolationException invalidSlots(String message) {
+        return new RuleViolationException("SLOT_R2", message, true);
+    }
+
+    /** SLOT_R3 (BRULE-22): the invitation has expired, was replaced, or the candidate has left the stage. */
+    public static RuleViolationException invitationUnavailable() {
+        return new RuleViolationException("SLOT_R3",
+                "This invitation is no longer valid. Please contact the recruiter.", false);
+    }
+
+    /** SLOT_R4 (MSG-SLOT-004, BRULE-22): moved once already, or less than 24 hours before the start. */
+    public static RuleViolationException rescheduleNotAllowed() {
+        return new RuleViolationException("SLOT_R4",
+                "This interview can no longer be rescheduled online. Please contact the recruiter.", false);
+    }
+
+    /** SLOT_R5: only open slots can be cancelled; a booked one ends with its interview. */
+    public static RuleViolationException slotNotOpen() {
+        return new RuleViolationException("SLOT_R5", "Only open slots can be cancelled.", false);
+    }
+
     /** INTERVIEW_R13: the pipeline already moved on with the earlier result, so it cannot be turned around. */
     public static RuleViolationException resultAlreadyUsed(String status) {
         return new RuleViolationException("INTERVIEW_R13",

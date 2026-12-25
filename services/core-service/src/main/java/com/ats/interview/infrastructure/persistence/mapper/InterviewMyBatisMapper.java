@@ -1,5 +1,6 @@
 package com.ats.interview.infrastructure.persistence.mapper;
 
+import com.ats.interview.domain.valueobject.BusyPeriod;
 import com.ats.interview.infrastructure.persistence.record.InterviewRecord;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -24,6 +25,14 @@ public interface InterviewMyBatisMapper {
 
     String lockInterviewer(@Param("email") String email);
 
-    List<InterviewRecord> findScheduledByInterviewer(@Param("email") String email, @Param("from") Instant from,
-                                                     @Param("to") Instant to);
+    InterviewRecord lockById(@Param("id") Long id);
+
+    List<BusyPeriod> findBusy(@Param("email") String email, @Param("from") Instant from, @Param("to") Instant to);
+
+    List<Long> findIdsToRemind(@Param("stage") int stage, @Param("now") Instant now, @Param("until") Instant until);
+
+    int claimReminder(@Param("id") Long id, @Param("stage") int stage, @Param("now") Instant now,
+                      @Param("until") Instant until);
+
+    Instant findPlannedAt(@Param("id") Long id);
 }

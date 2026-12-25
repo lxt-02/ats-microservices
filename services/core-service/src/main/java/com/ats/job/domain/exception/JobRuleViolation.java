@@ -69,10 +69,10 @@ public final class JobRuleViolation {
                 Map.of("openings", openings));
     }
 
-    /** R10 (BRULE-18, MSG-OFFER-006): fewer openings than candidates already hired. */
-    public static RuleViolationException openingsBelowHires(int hired) {
+    /** R10 (BRULE-18, MSG-OFFER-006): fewer openings than hires and sent offers. */
+    public static RuleViolationException openingsBelowTaken(int hired, int reserved) {
         return new RuleViolationException("JOB_R10",
-                "The number of openings cannot be lower than " + hired + " (hired and sent offers).", false,
-                Map.of("hired", hired));
+                "The number of openings cannot be lower than " + (hired + reserved) + " (hired and sent offers).", false,
+                Map.of("hired", hired, "reserved", reserved));
     }
 }

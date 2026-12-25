@@ -1,7 +1,7 @@
 # Applicant Tracking System
 
-Kiến trúc **3 service**, mỗi service một database. Phần nghiệp vụ tuyển dụng (job, candidate, interview, reporting)
-nằm chung trong `core-service`, tổ chức theo kiểu **DDD modular monolith**: mỗi module giữ riêng 4 tầng và chỉ gọi
+Kiến trúc **3 service**, mỗi service một database. Phần nghiệp vụ tuyển dụng (job, candidate, interview, offer,
+reporting) nằm chung trong `core-service`, tổ chức theo kiểu **DDD modular monolith**: mỗi module giữ riêng 4 tầng và chỉ gọi
 module khác qua interface trong `ats-contracts` (gọi trong cùng tiến trình). Khi cần scale, tách một module ra
 service riêng bằng cách thay bean cài đặt interface đó bằng HTTP client; code nghiệp vụ không phải sửa.
 
@@ -23,12 +23,14 @@ applicant-tracking-system/
 │                              #   JobDirectory, SkillCatalog (job) · ApplicationDirectory (candidate)
 │                              #   InterviewDirectory (interview) · DepartmentDirectory, UserAccountContract (identity)
 │                              #   ApplicationSubmitted/StatusChanged/CandidateTransferred, InterviewScheduled/Cancelled,
+│                              #   OfferApprovalRequested/ApprovalCompleted/Sent/Closed,
 │                              #   PasswordResetRequested, EmailVerificationRequested
 ├── services/
 │   ├── identity-service/      # :8081  auth + user + organization   DB ats_identity
 │   ├── core-service/          # :8082  modular monolith, DB ats_core, gồm các module:
 │   │                          #   job (job, skill, Career Site) · candidate (candidate, CV, pipeline)
-│   │                          #   interview (interview, mẫu Interview Notes) · reporting (báo cáo)
+│   │                          #   interview (interview, mẫu Interview Notes) · offer (offer, duyệt offer)
+│   │                          #   reporting (báo cáo)
 │   └── notification-service/  # :8083  email, mẫu email, email log   DB ats_notification
 ├── tests/system-tests/        # các test luồng xuyên service cũ (chưa chạy được, xem TODO)
 └── infras/                    # postgres (tạo 3 database), prometheus, grafana
@@ -67,7 +69,7 @@ mvn -pl services/identity-service spring-boot:run -Dspring-boot.run.profiles=loc
    (ví dụ `GET /internal/jobs/{id}`), service dùng nó có một class cài đặt interface bằng `RestClient`
    và khai báo `@Bean`. Cần: `DepartmentDirectory`, `UserAccountContract` (identity, dùng bởi core và notification);
    `JobDirectory`, `ApplicationDirectory`, `InterviewDirectory` (core, dùng bởi notification). Các contract giữa
-   job, candidate và interview đã chạy trong cùng tiến trình ở `core-service`.
+   job, candidate, interview và offer đã chạy trong cùng tiến trình ở `core-service`.
    Nhớ đổi lỗi HTTP (404, 403, 409) về lại exception tương ứng.
    Trên Boot 4 cần thêm `spring-boot-starter-restclient` để có `RestClient.Builder`.
 2. **Xác thực ở từng service**: `JwtAuthenticationFilter` và `JwtTokenService` đang chỉ ở identity-service. Các
@@ -121,6 +123,17 @@ Phân quyền 2 lớp:
 | GET | `/api/v1/interviews?jobId=&applicationId=&round=&status=&result=&from=&to=&sort=` | Recruiter/HM của job, Admin |
 | POST | `/api/v1/interviews` (lên lịch 1 hoặc nhiều ứng viên), PUT `/{id}`, POST `/{id}/cancel` | Recruiter của job, Admin |
 | POST | `/api/v1/interviews/{id}/notes` (multipart `file` .xlsx), GET `/{id}/notes/file` | Recruiter của job, Admin (HM tải) |
+| GET/POST | `/api/v1/applications/{id}/offers`, GET `/offers/form`, POST `/offers/required-approvals` `{baseSalary, currency}` | Recruiter của job (GET danh sách: cả người duyệt) |
+| GET/PUT | `/api/v1/offers/{id}`, POST `/{id}/submit`, `/{id}/send`, `/{id}/revise`, `/{id}/withdraw` `{reason, closeApplication}` | Recruiter của job (GET: cả người duyệt) |
+| GET | `/api/v1/offers/pending-approvals`, POST `/api/v1/offers/{id}/decision` `{decision: APPROVE\|REJECT, comment}` | Hiring Manager duyệt offer |
+| GET/POST | `/api/v1/public/offers/{token}` `{accepted, reason}` | Ứng viên qua link email |
+| GET/POST | `/api/v1/public/offer-approvals/{token}` `{decision: APPROVE\|REJECT, comment}` | Người duyệt qua link email |
+| GET/PUT | `/api/v1/offer-policy` `{hrDirectorEmail, defaultValidityDays, limits}` | Admin |
+| POST | `/internal/offers/{id}/candidate-email`, `/internal/offers/{id}/approvals/{approvalId}/email` | notification-service (`X-Internal-Token`) |
+| GET/POST | `/api/v1/interview-slots?jobId=&round=&status=`, POST `/preview`, POST `/{id}/cancel` | Recruiter của job, Admin |
+| GET/POST | `/api/v1/interview-invitations?jobId=&round=` `{jobId, round, applicationIds}` | Recruiter của job, Admin |
+| GET/POST | `/api/v1/public/interview-bookings/{token}` `{slotId}`, POST `/none-suitable` | Ứng viên qua link email |
+| POST | `/internal/interview-invitations/{id}/email` | notification-service (`X-Internal-Token`) |
 | GET/POST/PUT | `/api/v1/interview-templates`, GET `/{id}/file` | Đọc/tải: Recruiter; tạo/sửa: Admin |
 | POST | `/api/v1/notifications/interview-results` `{interviewIds}`, `/decisions` `{applicationIds, decision, message}` | Recruiter của job, Admin |
 | POST | `/api/v1/notifications/hm-profile-share` `{applicationId, message}` | Recruiter của job, Admin |
@@ -150,7 +163,8 @@ Phân quyền dữ liệu (BRULE-01): recruiter/HM chỉ thấy đơn và CV thu
 ```
 NEW → CV_SCREENING → CV_PASSED → TECHNICAL_INTERVIEW → TECH_PASSED → HM_INTERVIEW → OFFERED → HIRED
                                                                                            ↘ OFFER_DECLINED
-CV_SCREENING / TECHNICAL_INTERVIEW / HM_INTERVIEW → REJECTED     NEW / CV_SCREENING → TRANSFERRED (sang job khác)
+CV_SCREENING / TECHNICAL_INTERVIEW / HM_INTERVIEW → REJECTED     OFFERED → REJECTED (công ty rút offer)
+NEW / CV_SCREENING → TRANSFERRED (sang job khác)
 ```
 
 - Không được nhảy cóc (409 `APPLICATION_R3`, kèm danh sách `allowed`). `REJECTED` / `OFFER_DECLINED` chỉ quay lại
@@ -165,8 +179,9 @@ CV_SCREENING / TECHNICAL_INTERVIEW / HM_INTERVIEW → REJECTED     NEW / CV_SCRE
   ứng viên chưa nộp vào đó.
 - Mọi lần đổi trạng thái được ghi vào `stage_transitions` (ai, lúc nào, từ → đến, ghi chú) và phát
   `ApplicationStatusChangedEvent` sau commit.
-- Giới hạn số chỗ tuyển (BRULE-18): mỗi người `HIRED` chiếm một chỗ của job (`jobs.hired_count`), hết chỗ thì trả 409
-  `JOB_R9`, tuyển đủ thì job tự đóng. Không giảm được `positionsCount` xuống dưới số người đã tuyển (`JOB_R10`).
+- Giới hạn số chỗ tuyển (BRULE-18): gửi offer thì giữ một chỗ của job (`jobs.reserved_count`), ứng viên nhận thì chỗ đó
+  thành `jobs.hired_count`; từ chối, rút hoặc hết hạn thì trả lại chỗ. Hết chỗ thì gửi offer trả 409 `JOB_R9`, tuyển
+  đủ thì job tự đóng. Không giảm được `positionsCount` xuống dưới số đã tuyển cộng số đang giữ (`JOB_R10`).
 - Job và đơn có cột `version` (optimistic locking): lưu đè lên bản đã bị người khác sửa thì trả 409. Khi sửa job, gửi
   lại `version` đã nhận được lúc mở form.
 - Trạng thái là cố định theo BRULE-12; Admin chỉ đổi tên, thứ tự, màu cột Kanban (`pipeline_stages`).
@@ -189,6 +204,41 @@ CV_SCREENING / TECHNICAL_INTERVIEW / HM_INTERVIEW → REJECTED     NEW / CV_SCRE
 - Lên lịch vòng HM: đơn phải ở `TECH_PASSED` → tự chuyển `HM_INTERVIEW`; mặc định là HM của job. Quyết định của HM
   (duyệt/từ chối) tự đánh dấu buổi phỏng vấn HM là `COMPLETED` (PASS/FAIL).
 - Đơn bị loại hoặc chuyển job → các buổi phỏng vấn còn mở tự huỷ. File lưu ở `ATS_INTERVIEW_DIRECTORY`.
+
+### Ứng viên tự chọn lịch (UC-02.21, UC-01.13)
+
+- Recruiter chọn khoảng ngày (tối đa 30 ngày), khung giờ, độ dài và nghỉ giữa các buổi → xem trước (giờ bận chỉ ghi
+  "interviewer is busy", cuối tuần mặc định không chọn) → mở các khung giờ. Có một giờ vừa bị bận thì không lưu giờ nào.
+- Khung giờ đang mở và buổi phỏng vấn của cùng một người không bao giờ chồng nhau (BRULE-21), kể cả khi lên lịch tay.
+- Thư mời (BRULE-22) có hạn 7 ngày; mời lại thì link cũ hết tác dụng. Ứng viên chọn giờ bắt đầu sau ít nhất 4 tiếng:
+  khung giờ, buổi phỏng vấn và thẻ Kanban đổi trong cùng một transaction. Hai người chọn cùng lúc thì một người nhận 409
+  `SLOT_R1`.
+- Đổi lịch một lần, trước giờ phỏng vấn ít nhất 24 tiếng (`SLOT_R4`), với cùng người phỏng vấn. Đổi không được thì lịch cũ
+  giữ nguyên. Khung giờ cũ mở lại cho người khác; nếu recruiter đổi hoặc huỷ thì khung giờ đó đóng luôn.
+- Nhắc trước 24 giờ và 2 giờ (`ats.interviews.reminder-cron`), mỗi lần nhắc chỉ một lần dù chạy nhiều instance.
+
+### Offer (UC-02.18 – 02.20, UC-03.8, UC-01.12, UC-04.7)
+
+```
+DRAFT → PENDING_APPROVAL → APPROVED → SENT → ACCEPTED / DECLINED / EXPIRED
+  ↑___ bị từ chối ___|          DRAFT / APPROVED / SENT → WITHDRAWN
+```
+
+- Đơn phải ở `OFFERED`. Mỗi đơn chỉ có một offer đang mở (BRULE-16, `OFFER_R2`). Bản nháp được thiếu trường, khi gửi duyệt
+  mới bắt buộc đủ. Đã gửi duyệt thì không sửa được; **Revise** rút bản cũ và tạo version mới cùng nội dung, phải duyệt lại.
+- Người duyệt (BRULE-17) chốt lúc gửi duyệt: cấp 1 là Hiring Manager của job; cấp 2 là HR Director khi lương vượt mức tối đa
+  của job, khác loại tiền với job, hoặc job không có mức tối đa mà lương vượt hạn mức trong `offer-policy` (hay chưa đặt
+  hạn mức). HR Director không có tài khoản, chỉ duyệt qua link. Từ chối phải có lý do và offer về `DRAFT`.
+- Offer hết hạn lúc 23:59:59 (giờ Việt Nam) sau 1–14 ngày kể từ ngày gửi (BRULE-19), job nền chạy mỗi phút
+  (`ats.offers.expiry-cron`). Đơn vẫn ở `OFFERED`. Người duyệt chưa trả lời sau 2 ngày làm việc thì được nhắc một lần
+  (`ats.offers.reminder-cron`).
+- `HIRED` cần một offer đã gửi và còn hạn (`OFFER_R10`), dù ứng viên tự trả lời hay recruiter ghi nhận. Ứng viên từ chối thì
+  offer đang mở cũng đóng theo.
+- Muốn loại ứng viên ở `OFFERED` thì rút offer với `closeApplication` và lý do (`APPLICATION_R12` nếu kéo thẻ).
+- Link (BRULE-20) chỉ lưu hash của token; mở link (GET) không đổi gì, trả lời bằng POST. Link hết tác dụng khi offer đổi
+  trạng thái (`OFFER_R5`).
+- Lương chỉ recruiter của job, người duyệt và ứng viên xem được (NFR-SEC-10), Admin cũng nhận 403. Event không chứa lương
+  hay token: notification-service gọi API nội bộ để lấy nội dung email kèm link mới. **Phần gửi email chưa nối** (xem TODO).
 
 ### Tài khoản ứng viên (UC-01.7 – 01.10)
 
@@ -272,8 +322,12 @@ Các test dưới đây nằm ở `tests/system-tests` (profile `system-tests`),
 - `CandidateAccountIntegrationTest`: đăng ký, xác minh email, đơn của tôi, đăng nhập và khoá tài khoản, quên/đặt lại
   mật khẩu, chuyển hướng LinkedIn.
 - `ReportingIntegrationTest`: phễu, tỉ lệ chuyển đổi, team, nguồn UTM, phạm vi dữ liệu, xuất Excel/CSV.
-- `JobOpeningsIntegrationTest` (trong core-service, chạy được): giới hạn chỗ tuyển, hai người cùng nhận chỗ cuối, sửa job
-  trên bản cũ.
+- `JobOpeningsIntegrationTest` (trong core-service, chạy được): giới hạn chỗ tuyển, 20 offer cùng gửi cho chỗ cuối, sửa
+  job trên bản cũ.
+- `InterviewBookingIntegrationTest` (trong core-service, chạy được): mở khung giờ, 50 người cùng chọn một giờ, đổi lịch một lần,
+  hạn của thư mời, nhắc lịch.
+- `OfferFlowIntegrationTest` (trong core-service, chạy được): duyệt 1 và 2 cấp, từ chối, revise, rút offer, trả lời qua link,
+  hết hạn, nhắc duyệt, phân quyền xem lương, cùng lúc nhận và rút offer.
 - Unit test: chỉ số báo cáo, LinkedIn login, quy tắc mật khẩu/khoá/link 1 lần, Google login, refresh token, JWT, trạng thái Job, lọc HTML, kiểm tra file CV, đọc PDF/DOCX, trích xuất CV,
   máy trạng thái đơn ứng tuyển (`JobApplicationTest`), phỏng vấn, kiểm tra mẫu Interview Notes, đọc Excel.
 

@@ -5,6 +5,7 @@ import com.ats.interview.domain.enums.InterviewResult;
 import com.ats.interview.domain.enums.InterviewRound;
 import com.ats.interview.domain.enums.InterviewStatus;
 import com.ats.interview.domain.repository.InterviewRepository;
+import com.ats.interview.domain.valueobject.BusyPeriod;
 import com.ats.interview.domain.valueobject.InterviewNotes;
 import com.ats.interview.infrastructure.persistence.mapper.InterviewMyBatisMapper;
 import com.ats.interview.infrastructure.persistence.record.InterviewRecord;
@@ -59,14 +60,33 @@ public class MyBatisInterviewRepository implements InterviewRepository {
     }
 
     @Override
-    public List<Interview> findOverlapping(String interviewerEmail, Instant start, int durationMinutes) {
-        // No interview is longer than MAX_DURATION, so earlier ones have ended
-        return mapper.findScheduledByInterviewer(interviewerEmail,
-                        start.minus(Duration.ofMinutes(Interview.MAX_DURATION)),
-                        start.plus(Duration.ofMinutes(durationMinutes))).stream()
-                .map(MyBatisInterviewRepository::toDomain)
-                .filter(interview -> interview.overlaps(start, durationMinutes))
-                .toList();
+    public Optional<Interview> lockById(Long id) {
+        return Optional.ofNullable(mapper.lockById(id)).map(MyBatisInterviewRepository::toDomain);
+    }
+
+    @Override
+    public List<BusyPeriod> findBusy(String interviewerEmail, Instant start, Instant end) {
+        return mapper.findBusy(interviewerEmail, start, end);
+    }
+
+    @Override
+    public List<Long> findIdsToRemind(int hours, Instant now) {
+        return mapper.findIdsToRemind(reminderStage(hours), now, now.plus(Duration.ofHours(hours)));
+    }
+
+    @Override
+    public boolean claimReminder(Long id, int hours, Instant now) {
+        return mapper.claimReminder(id, reminderStage(hours), now, now.plus(Duration.ofHours(hours))) == 1;
+    }
+
+    @Override
+    public Instant findPlannedAt(Long id) {
+        return mapper.findPlannedAt(id);
+    }
+
+    /** The later reminder has the higher number, see V012. */
+    private static int reminderStage(int hours) {
+        return hours == 2 ? 2 : 1;
     }
 
     static InterviewRecord toRecord(Interview interview) {

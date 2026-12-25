@@ -12,11 +12,17 @@ public interface JobRepository {
 
     /**
      * Refused with a ConflictException when somebody else saved the job after this copy was loaded.
-     * The number of hires is not written here, see {@link #fillOpening}.
+     * The hires and reservations are not written here, see {@link #reserveOpening} and {@link #fillOpening}.
      */
     Job save(Job job);
 
-    /** Counts one more hire if an opening is free, in one atomic update; false when every opening is taken. */
+    /** Reserves an opening if one is free, in one atomic update; false when all are filled or reserved. */
+    boolean reserveOpening(Long id);
+
+    /** False when nothing is reserved. */
+    boolean releaseOpening(Long id);
+
+    /** Turns a reservation into a hire, in one atomic update; false when nothing is reserved. */
     boolean fillOpening(Long id);
 
     Optional<Job> findById(Long id);

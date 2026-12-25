@@ -94,6 +94,12 @@ public final class CandidateRuleViolation {
         return new RuleViolationException("APPLICATION_R11", action, false, Map.of("to", to.name()));
     }
 
+    /** APPLICATION_R12 (UC-02.20): after the approval the company ends the process by withdrawing the offer. */
+    public static RuleViolationException withdrawOfferInstead() {
+        return new RuleViolationException("APPLICATION_R12",
+                "Withdraw the offer and close the application to reject a candidate in the Offered stage.", false);
+    }
+
     /** APPLICATION_R8: transfer target must be another job that accepts applications. */
     public static RuleViolationException invalidTransferTarget() {
         return new RuleViolationException("APPLICATION_R8",

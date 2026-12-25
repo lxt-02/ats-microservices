@@ -5,6 +5,7 @@ import com.ats.interview.domain.enums.InterviewRound;
 import com.ats.interview.domain.enums.InterviewStatus;
 import com.ats.interview.domain.exception.InterviewRuleViolation;
 import com.ats.interview.domain.valueobject.InterviewNotes;
+import com.ats.interview.domain.valueobject.Interviewer;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -84,19 +85,26 @@ public class Interview {
                                      String interviewerName, String interviewerEmail, Long interviewerUserId,
                                      Long templateId, String actor, Instant now) {
         validateSlot(scheduledAt, durationMinutes, now);
-        String name = clean(interviewerName);
-        String email = clean(interviewerEmail);
-        if (name == null || email == null || name.length() > 255 || !EMAIL.matcher(email).matches()) {
-            throw InterviewRuleViolation.interviewerRequired();
-        }
+        Interviewer interviewer = interviewer(interviewerName, interviewerEmail, interviewerUserId);
         if (round == InterviewRound.HIRING_MANAGER && interviewerUserId == null) {
             throw InterviewRuleViolation.invalidHiringManager();
         }
         return new Interview(null, applicationId, jobId, candidateId, round, InterviewStatus.SCHEDULED, scheduledAt,
-                durationMinutes, cleanLocation(location), name, email.toLowerCase(java.util.Locale.ROOT),
+                durationMinutes, cleanLocation(location), interviewer.name(), interviewer.email(),
                 round == InterviewRound.HIRING_MANAGER ? interviewerUserId : null,
                 round == InterviewRound.TECHNICAL ? templateId : null, null, null, null, null, null, now, actor, now,
                 actor);
+    }
+
+    /** INTERVIEW_R11: a name and a valid email address, which is kept in lower case. */
+    public static Interviewer interviewer(String name, String email, Long userId) {
+        String cleanName = clean(name);
+        String cleanEmail = clean(email);
+        if (cleanName == null || cleanEmail == null || cleanName.length() > 255 || cleanEmail.length() > 255
+                || !EMAIL.matcher(cleanEmail).matches()) {
+            throw InterviewRuleViolation.interviewerRequired();
+        }
+        return new Interviewer(cleanName, cleanEmail.toLowerCase(java.util.Locale.ROOT), userId);
     }
 
     public static Interview restore(Long id, Long applicationId, Long jobId, Long candidateId, InterviewRound round,
@@ -159,9 +167,8 @@ public class Interview {
         touch(actor, now);
     }
 
-    public boolean overlaps(Instant start, int duration) {
-        return scheduledAt.isBefore(start.plus(Duration.ofMinutes(duration)))
-                && start.isBefore(scheduledAt.plus(Duration.ofMinutes(durationMinutes)));
+    public Instant endsAt() {
+        return scheduledAt.plus(Duration.ofMinutes(durationMinutes));
     }
 
     public InterviewResult result() {

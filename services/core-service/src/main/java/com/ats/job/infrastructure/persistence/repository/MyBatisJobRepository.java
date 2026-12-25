@@ -45,6 +45,16 @@ public class MyBatisJobRepository implements JobRepository {
     }
 
     @Override
+    public boolean reserveOpening(Long id) {
+        return mapper.reserveOpening(id) == 1;
+    }
+
+    @Override
+    public boolean releaseOpening(Long id) {
+        return mapper.releaseOpening(id) == 1;
+    }
+
+    @Override
     public boolean fillOpening(Long id) {
         return mapper.fillOpening(id) == 1;
     }

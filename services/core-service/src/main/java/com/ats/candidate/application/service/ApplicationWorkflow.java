@@ -14,7 +14,7 @@ import java.util.List;
 
 /**
  * Loads applications, saves them with their audit trail and publishes the state changes. Every way to become HIRED
- * ends in {@link #save}, so this is where the opening of the job is taken (BRULE-18).
+ * ends in {@link #save}, so this is where the opening reserved by the offer is filled (BRULE-18).
  */
 @Service
 public class ApplicationWorkflow {

@@ -12,6 +12,11 @@ ats:
       secret: test-only-jwt-secret-with-at-least-32-characters
   jobs:
     auto-close-cron: "-"
+  interviews:
+    reminder-cron: "-"
+  offers:
+    expiry-cron: "-"
+    reminder-cron: "-"
   cvs:
     resume-parsing-cron: "-"
   storage:

@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ats.offer.infrastructure.persistence.mapper.OfferMyBatisMapper">
+
+    <sql id="columns">
+        o.id, o.application_id, o.job_id, o.version_no, o.base_salary, o.currency, o.start_date, o.validity_days,
+               o.candidate_notes, o.internal_notes, o.status, o.submission, o.sent_at, o.expires_at, o.closed_at,
+               o.close_reason, o.version, o.created_at, o.updated_at, o.created_by, o.updated_by
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO offers (application_id, job_id, version_no, base_salary, currency, start_date, validity_days,
+                            candidate_notes, internal_notes, status, submission, sent_at, expires_at, closed_at,
+                            close_reason, created_at, updated_at, created_by, updated_by)
+        VALUES (#{applicationId}, #{jobId}, #{versionNo}, #{baseSalary}, #{currency}, #{startDate}, #{validityDays},
+                #{candidateNotes}, #{internalNotes}, #{status}, #{submission}, #{sentAt}, #{expiresAt}, #{closedAt},
+                #{closeReason}, #{createdAt}, #{updatedAt}, #{createdBy}, #{updatedBy})
+    </insert>
+
+    <update id="update">
+        UPDATE offers
+           SET base_salary = #{baseSalary},
+               currency = #{currency},
+               start_date = #{startDate},
+               validity_days = #{validityDays},
+               candidate_notes = #{candidateNotes},
+               internal_notes = #{internalNotes},
+               status = #{status},
+               submission = #{submission},
+               sent_at = #{sentAt},
+               expires_at = #{expiresAt},
+               closed_at = #{closedAt},
+               close_reason = #{closeReason},
+               updated_at = #{updatedAt},
+               updated_by = #{updatedBy},
+               version = version + 1
+         WHERE id = #{id} AND version = #{version}
+    </update>
+
+    <select id="findById" resultType="com.ats.offer.infrastructure.persistence.record.OfferRecord">
+        SELECT <include refid="columns"/> FROM offers o WHERE o.id = #{id}
+    </select>
+
+    <!-- flushCache: after waiting for the lock, nothing read earlier in this transaction may be reused -->
+    <select id="lockById" resultType="com.ats.offer.infrastructure.persistence.record.OfferRecord" flushCache="true">
+        SELECT <include refid="columns"/> FROM offers o WHERE o.id = #{id} FOR UPDATE
+    </select>
+
+    <select id="lockOpen" resultType="com.ats.offer.infrastructure.persistence.record.OfferRecord" flushCache="true">
+        SELECT <include refid="columns"/>
+          FROM offers o
+         WHERE o.application_id = #{applicationId}
+           AND o.status IN ('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SENT')
+           FOR UPDATE
+    </select>
+
+    <select id="findByApplicationId" resultType="com.ats.offer.infrastructure.persistence.record.OfferRecord">
+        SELECT <include refid="columns"/>
+          FROM offers o
+         WHERE o.application_id = #{applicationId}
+         ORDER BY o.version_no DESC
+    </select>
+
+    <sql id="currentApproval">
+        o.status = 'PENDING_APPROVAL' AND a.submission = o.submission AND a.requested_at IS NOT NULL
+           AND a.decided_at IS NULL
+    </sql>
+
+    <select id="findWaitingFor" resultType="com.ats.offer.infrastructure.persistence.record.OfferRecord">
+        SELECT <include refid="columns"/>
+          FROM offers o
+          JOIN offer_approvals a ON a.offer_id = o.id
+         WHERE <include refid="currentApproval"/>
+           AND a.approver_user_id = #{userId}
+         ORDER BY a.requested_at, o.id
+    </select>
+
+    <select id="findExpiredIds" resultType="long">
+        SELECT id FROM offers
+         WHERE status = 'SENT' AND expires_at &lt;= #{now}
+         ORDER BY expires_at, id
+         LIMIT #{limit}
+    </select>
+
+    <select id="findIdsToRemind" resultType="long">
+        SELECT o.id
+          FROM offers o
+          JOIN offer_approvals a ON a.offer_id = o.id
+         WHERE <include refid="currentApproval"/>
+           AND a.reminded_at IS NULL AND a.requested_at &lt;= #{askedBefore}
+         ORDER BY a.requested_at, o.id
+         LIMIT #{limit}
+    </select>
+
+    <insert id="insertApproval" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO offer_approvals (offer_id, submission, approval_level, approver_role, approver_user_id,
+                                     approver_name, approver_email, reason, requested_at)
+        VALUES (#{offerId}, #{submission}, #{approvalLevel}, #{approverRole}, #{approverUserId}, #{approverName},
+                #{approverEmail}, #{reason}, #{requestedAt})
+    </insert>
+
+    <update id="updateApproval">
+        UPDATE offer_approvals
+           SET requested_at = #{requestedAt},
+               reminded_at = #{remindedAt},
+               approved = #{approved},
+               decision_comment = #{decisionComment},
+               decided_at = #{decidedAt}
+         WHERE id = #{id}
+    </update>
+
+    <select id="findApprovals" resultType="com.ats.offer.infrastructure.persistence.record.OfferApprovalRecord">
+        SELECT id, offer_id, submission, approval_level, approver_role, approver_user_id, approver_name,
+               approver_email, reason, requested_at, reminded_at, approved, decision_comment, decided_at
+          FROM offer_approvals
+         WHERE offer_id IN <foreach collection="offerIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY submission, approval_level
+    </select>
+
+    <insert id="insertTransition">
+        INSERT INTO offer_transitions (offer_id, from_status, to_status, note, moved_by, moved_at)
+        VALUES (#{offerId}, #{from}, #{to}, #{note}, #{actor}, #{at})
+    </insert>
+
+    <insert id="insertLink">
+        INSERT INTO offer_links (token_hash, offer_id, approval_id, created_at)
+        VALUES (#{hash}, #{offerId}, #{approvalId}, #{now})
+    </insert>
+
+    <select id="findLink" resultType="com.ats.offer.infrastructure.persistence.record.OfferLinkRecord">
+        SELECT offer_id, approval_id FROM offer_links WHERE token_hash = #{hash}
+    </select>
+
+    <select id="findPolicy" resultType="com.ats.offer.infrastructure.persistence.record.OfferPolicyRecord">
+        SELECT hr_director_email, default_validity_days FROM offer_policy WHERE id = 1
+    </select>
+
+    <select id="lockPolicy" resultType="com.ats.offer.infrastructure.persistence.record.OfferPolicyRecord"
+            flushCache="true">
+        SELECT hr_director_email, default_validity_days FROM offer_policy WHERE id = 1 FOR UPDATE
+    </select>
+
+    <select id="findLimits" resultType="com.ats.offer.infrastructure.persistence.record.SalaryLimitRecord">
+        SELECT currency, max_salary FROM offer_salary_limits ORDER BY currency
+    </select>
+
+    <update id="updatePolicy">
+        UPDATE offer_policy SET hr_director_email = #{email}, default_validity_days = #{validityDays} WHERE id = 1
+    </update>
+
+    <delete id="deleteLimits">
+        DELETE FROM offer_salary_limits
+    </delete>
+
+    <insert id="insertLimit">
+        INSERT INTO offer_salary_limits (currency, max_salary) VALUES (#{currency}, #{maxSalary})
+    </insert>
+
+    <insert id="insertPolicyChange">
+        INSERT INTO offer_policy_changes (old_value, new_value, changed_by, changed_at)
+        VALUES (#{oldValue}, #{newValue}, #{actor}, #{now})
+    </insert>
+</mapper>

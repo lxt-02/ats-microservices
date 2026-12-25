@@ -10,7 +10,8 @@ import java.util.Set;
  * <pre>
  * NEW -> CV_SCREENING -> CV_PASSED -> TECHNICAL_INTERVIEW -> TECH_PASSED -> HM_INTERVIEW -> OFFERED -> HIRED
  *                                                                                                  -> OFFER_DECLINED
- * CV_SCREENING / TECHNICAL_INTERVIEW / HM_INTERVIEW -> REJECTED;  NEW / CV_SCREENING -> TRANSFERRED (BRULE-04)
+ * CV_SCREENING / TECHNICAL_INTERVIEW / HM_INTERVIEW -> REJECTED;  OFFERED -> REJECTED when the company withdraws
+ * the offer (UC-02.20);  NEW / CV_SCREENING -> TRANSFERRED (BRULE-04)
  * </pre>
  */
 public enum ApplicationStatus {
@@ -33,7 +34,7 @@ public enum ApplicationStatus {
             TECHNICAL_INTERVIEW, EnumSet.of(TECH_PASSED, REJECTED),
             TECH_PASSED, EnumSet.of(HM_INTERVIEW),
             HM_INTERVIEW, EnumSet.of(OFFERED, REJECTED),
-            OFFERED, EnumSet.of(HIRED, OFFER_DECLINED));
+            OFFERED, EnumSet.of(HIRED, OFFER_DECLINED, REJECTED));
 
     public Set<ApplicationStatus> next() {
         Set<ApplicationStatus> next = NEXT.get(this);
@@ -42,7 +43,8 @@ public enum ApplicationStatus {
 
     /**
      * Moves the recruiter makes on the Kanban board. The others follow from another action: scheduling an interview,
-     * importing its result, the hiring manager's decision, a transfer.
+     * importing its result, the hiring manager's decision, withdrawing the offer,
+     * a transfer.
      */
     public Set<ApplicationStatus> manualMoves() {
         if (this == HM_INTERVIEW) {
@@ -51,6 +53,9 @@ public enum ApplicationStatus {
         EnumSet<ApplicationStatus> moves = EnumSet.noneOf(ApplicationStatus.class);
         moves.addAll(next());
         moves.removeAll(EnumSet.of(TECHNICAL_INTERVIEW, TECH_PASSED, HM_INTERVIEW, OFFERED, TRANSFERRED));
+        if (this == OFFERED) {
+            moves.remove(REJECTED);
+        }
         return moves;
     }
 

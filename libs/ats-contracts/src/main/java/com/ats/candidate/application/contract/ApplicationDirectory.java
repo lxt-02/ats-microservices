@@ -13,6 +13,9 @@ public interface ApplicationDirectory {
 
     Map<Long, ApplicationInfo> findByIds(Collection<Long> applicationIds);
 
+    /** The team the hiring manager chose for the candidate (UC-03.3); empty before that decision. */
+    Optional<Long> findAssignedTeam(Long applicationId);
+
     /** The application, if the user may change its pipeline (the job's recruiter or an admin); 404/403 otherwise. */
     ApplicationInfo ensureCanManage(Long applicationId, CurrentUser user);
 

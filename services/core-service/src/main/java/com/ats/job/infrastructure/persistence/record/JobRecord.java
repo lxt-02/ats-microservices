@@ -38,5 +38,6 @@ public class JobRecord extends SoftDeletableRecord {
     private Instant publishedAt;
     private Instant closedAt;
     private int hiredCount;
+    private int reservedCount;
     private int version;
 }

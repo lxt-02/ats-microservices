@@ -19,6 +19,10 @@ public interface JobMyBatisMapper {
     int update(JobRecord record);
 
     /** 0 rows when every opening is taken. */
+    int reserveOpening(@Param("id") Long id);
+
+    int releaseOpening(@Param("id") Long id);
+
     int fillOpening(@Param("id") Long id);
 
     Optional<JobRecord> findActiveById(@Param("id") Long id);
