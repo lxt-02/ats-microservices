@@ -11,7 +11,8 @@
 
     <sql id="columns">
         id, user_id, full_name, email, phone, phone_key, status, source, utm_source, utm_medium, utm_campaign,
-        is_duplicate, duplicate_of_id, created_at, updated_at, created_by, updated_by, is_deleted, deleted_at
+        is_duplicate, duplicate_of_id, created_at, updated_at, created_by, updated_by, is_deleted, deleted_at,
+        experience_months, experience_entered
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
@@ -33,6 +34,8 @@
                status          = #{status},
                is_duplicate    = #{duplicate},
                duplicate_of_id = #{duplicateOfId},
+               experience_months  = #{experienceMonths},
+               experience_entered = #{experienceEntered},
                updated_at      = #{updatedAt},
                updated_by      = #{updatedBy},
                is_deleted      = #{deleted},

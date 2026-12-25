@@ -31,9 +31,10 @@ public interface JobMyBatisMapper {
 
     List<JobRecord> findPublishedWithDeadlineOnOrBefore(@Param("date") LocalDate date);
 
-    List<JobSkillView> findSkillIdsByJobIds(@Param("jobIds") Collection<Long> jobIds);
+    List<JobSkillView> findSkillLevelsByJobIds(@Param("jobIds") Collection<Long> jobIds);
 
     int deleteSkills(@Param("jobId") Long jobId);
 
-    int insertSkills(@Param("jobId") Long jobId, @Param("skillIds") Collection<Long> skillIds);
+    int insertSkills(@Param("jobId") Long jobId, @Param("skillIds") Collection<Long> skillIds,
+                     @Param("preferred") Collection<Long> preferredSkillIds);
 }

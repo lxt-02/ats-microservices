@@ -17,6 +17,8 @@ ats:
   privacy:
     retention-cron: "-"
     follow-up-cron: "-"
+  matching:
+    score-cron: "-"
   sla:
     alert-cron: "-"
   offers:

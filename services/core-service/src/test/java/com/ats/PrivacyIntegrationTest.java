@@ -150,6 +150,8 @@ class PrivacyIntegrationTest extends CoreApiTest {
                 + "IS NOT NULL OR candidate_notes IS NOT NULL)", Integer.class, Long.valueOf(id(application))));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM evaluation_notes WHERE application_id = ?",
                 Integer.class, Long.valueOf(id(application))));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM match_scores WHERE candidate_id = ?", Integer.class,
+                candidate));
         assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM stage_transitions WHERE application_id = ?",
                 Integer.class, Long.valueOf(id(application))) > 5);
 

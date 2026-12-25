@@ -11,6 +11,10 @@ public interface SkillRepository {
 
     Skill save(Skill skill);
 
+    /** Throws Spring's DuplicateKeyException when a name is used as an alternative name of another skill. */
+    void saveAlternativeNames(Skill skill);
+
+    /** By name or alternative name. */
     Optional<Skill> findByNameIgnoreCase(String name);
 
     List<Skill> findAll();

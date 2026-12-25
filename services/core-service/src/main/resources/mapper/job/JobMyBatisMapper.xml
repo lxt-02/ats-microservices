@@ -13,7 +13,7 @@
         positions_count, salary_min, salary_max, salary_currency, deadline, priority, requires_approval, status,
         approved_by, approved_at, rejection_reason, utm_source, utm_medium, published_at, closed_at,
         created_at, updated_at, created_by, updated_by, is_deleted, deleted_at,
-        hired_count, reserved_count, version
+        hired_count, reserved_count, version, min_experience_years
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
@@ -21,12 +21,12 @@
                           location, positions_count, salary_min, salary_max, salary_currency, deadline, priority,
                           requires_approval, status, approved_by, approved_at, rejection_reason, utm_source,
                           utm_medium, published_at, closed_at, created_at, updated_at, created_by, updated_by,
-                          is_deleted, deleted_at)
+                          is_deleted, deleted_at, min_experience_years)
         VALUES (#{departmentId}, #{recruiterId}, #{hiringManagerId}, #{title}, #{description}, #{employmentType},
                 #{location}, #{positionsCount}, #{salaryMin}, #{salaryMax}, #{salaryCurrency}, #{deadline},
                 #{priority}, #{requiresApproval}, #{status}, #{approvedBy}, #{approvedAt}, #{rejectionReason},
                 #{utmSource}, #{utmMedium}, #{publishedAt}, #{closedAt}, #{createdAt}, #{updatedAt}, #{createdBy},
-                #{updatedBy}, #{deleted}, #{deletedAt})
+                #{updatedBy}, #{deleted}, #{deletedAt}, #{minExperienceYears})
     </insert>
 
     <update id="update">
@@ -56,6 +56,7 @@
                updated_by        = #{updatedBy},
                is_deleted        = #{deleted},
                deleted_at        = #{deletedAt},
+               min_experience_years = #{minExperienceYears},
                version           = version + 1
          WHERE id = #{id} AND version = #{version}
     </update>
@@ -99,8 +100,8 @@
            AND deadline &lt;= #{date}
     </select>
 
-    <select id="findSkillIdsByJobIds" resultType="com.ats.job.infrastructure.persistence.view.JobSkillView">
-        SELECT job_id, skill_id
+    <select id="findSkillLevelsByJobIds" resultType="com.ats.job.infrastructure.persistence.view.JobSkillView">
+        SELECT job_id, skill_id, CASE WHEN skill_level = 'PREFERRED' THEN TRUE ELSE FALSE END AS preferred
           FROM job_skills
          WHERE job_id IN <foreach collection="jobIds" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
@@ -110,7 +111,10 @@
     </delete>
 
     <insert id="insertSkills">
-        INSERT INTO job_skills (job_id, skill_id) VALUES
-        <foreach collection="skillIds" item="skillId" separator=",">(#{jobId}, #{skillId})</foreach>
+        INSERT INTO job_skills (job_id, skill_id, skill_level) VALUES
+        <foreach collection="skillIds" item="skillId" separator=",">
+            (#{jobId}, #{skillId},
+            <choose><when test="preferred.contains(skillId)">'PREFERRED'</when><otherwise>'REQUIRED'</otherwise></choose>)
+        </foreach>
     </insert>
 </mapper>

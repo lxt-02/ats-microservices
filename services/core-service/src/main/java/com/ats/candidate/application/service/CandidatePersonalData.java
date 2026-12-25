@@ -1,5 +1,6 @@
 package com.ats.candidate.application.service;
 
+import com.ats.candidate.application.contract.ExperienceYears;
 import com.ats.candidate.application.port.out.CandidateDataStore;
 import com.ats.candidate.application.port.out.CvFileStorage;
 import com.ats.candidate.domain.aggregate.Candidate;
@@ -70,6 +71,7 @@ public class CandidatePersonalData implements PersonalDataHolder {
         data.put("createdAt", candidate.getCreatedAt());
         data.put("skills", skillCatalog.findByIds(candidate.getSkillIds()).values().stream().map(SkillInfo::name)
                 .sorted().toList());
+        data.put("experienceYears", ExperienceYears.ofMonths(candidate.getExperienceMonths()));
         data.put("cvs", cvs.stream().map(CandidatePersonalData::describe).toList());
         data.put("applications", subject.applicationIds().stream()
                 .map(id -> describe(applicationRepository.findById(id).orElseThrow())).toList());

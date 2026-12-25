@@ -14,4 +14,5 @@ public class JobSkillView {
     private Long skillId;
     private String skillName;
     private String category;
+    private boolean preferred;
 }

@@ -25,7 +25,8 @@ public record JobResponse(
         BigDecimal salaryMax,
         SalaryCurrency salaryCurrency,
         String description,
-        List<SkillResponse> skills,
+        List<JobSkillResponse> skills,
+        Integer minExperienceYears,
         Long hiringManagerId,
         Long recruiterId,
         LocalDate deadline,
@@ -48,7 +49,7 @@ public record JobResponse(
         int version
 ) {
 
-    public static JobResponse from(Job job, String departmentName, List<SkillResponse> skills,
+    public static JobResponse from(Job job, String departmentName, List<JobSkillResponse> skills,
                                    long applicationCount, boolean readyToPublish) {
         var details = job.getDetails();
         return new JobResponse(
@@ -65,6 +66,7 @@ public record JobResponse(
                 details.salary().currency(),
                 details.description(),
                 skills,
+                details.minExperienceYears(),
                 details.hiringManagerId(),
                 job.getRecruiterId(),
                 details.deadline(),

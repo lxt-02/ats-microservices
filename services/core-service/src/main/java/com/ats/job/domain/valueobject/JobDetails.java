@@ -5,12 +5,15 @@ import com.ats.job.domain.enums.JobPriority;
 import com.ats.shared.security.HtmlSanitizer;
 
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * Everything a recruiter edits on the requisition form. Fields may be empty while the job is a draft;
  * completeness is checked when it is submitted or published.
  *
+ * @param skillIds every skill of the job; those that are not in {@code preferredSkillIds} are required
+ * @param minExperienceYears null or 0 when experience does not matter
  * @param description rich text (HTML); always stored sanitized (it is shown on the public Career Site)
  */
 public record JobDetails(
@@ -27,7 +30,9 @@ public record JobDetails(
         JobPriority priority,
         boolean requiresApproval,
         String utmSource,
-        String utmMedium
+        String utmMedium,
+        Set<Long> preferredSkillIds,
+        Integer minExperienceYears
 ) {
 
     public JobDetails {
@@ -43,11 +48,25 @@ public record JobDetails(
         priority = priority == null ? JobPriority.NORMAL : priority;
         utmSource = blankToNull(utmSource);
         utmMedium = blankToNull(utmMedium);
+        preferredSkillIds = preferredSkillIds == null ? Set.of() : Set.copyOf(preferredSkillIds);
+        if (!skillIds.containsAll(preferredSkillIds)) {
+            throw new IllegalArgumentException("Preferred skills must be skills of the job");
+        }
+        if (minExperienceYears != null && (minExperienceYears < 0 || minExperienceYears > 30)) {
+            throw new IllegalArgumentException("Minimum years of experience must be between 0 and 30");
+        }
     }
 
     public JobDetails withTitle(String newTitle) {
         return new JobDetails(newTitle, departmentId, employmentType, location, positionsCount, salary, description,
-                skillIds, hiringManagerId, deadline, priority, requiresApproval, utmSource, utmMedium);
+                skillIds, hiringManagerId, deadline, priority, requiresApproval, utmSource, utmMedium,
+                preferredSkillIds, minExperienceYears);
+    }
+
+    /** Whether candidates have to be scored again (SRS 3.9.3). */
+    public boolean hasSameRequirementsAs(JobDetails other) {
+        return skillIds.equals(other.skillIds) && preferredSkillIds.equals(other.preferredSkillIds)
+                && Objects.equals(minExperienceYears, other.minExperienceYears);
     }
 
     private static String blankToNull(String value) {

@@ -136,4 +136,33 @@
            AND a.job_id IN <foreach collection="jobIds" item="id" open="(" separator="," close=")">#{id}</foreach>
          GROUP BY a.job_id
     </select>
+
+    <!-- flushCache: scores read this again after waiting for a lock -->
+    <select id="findForMatching" resultType="com.ats.candidate.infrastructure.persistence.view.MatchingRowView"
+            flushCache="true">
+        SELECT a.id AS application_id, a.candidate_id, c.full_name AS candidate_name, a.status, a.applied_at,
+               cv.parse_status AS cv_parse_status, c.experience_months
+          FROM applications a
+          JOIN candidates c ON c.id = a.candidate_id
+          LEFT JOIN cvs cv ON cv.id = a.cv_id
+         WHERE a.is_deleted = FALSE AND c.is_deleted = FALSE
+           AND a.id IN <foreach collection="applicationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <!-- UC-02.23, 2a: neither applied to this job nor ever hired -->
+    <select id="findPastCandidates" resultType="com.ats.candidate.infrastructure.persistence.view.MatchingRowView">
+        SELECT c.id AS candidate_id, c.full_name AS candidate_name, c.experience_months
+          FROM candidates c
+         WHERE c.is_deleted = FALSE AND c.email IS NOT NULL
+           AND EXISTS (SELECT 1 FROM candidate_skills s WHERE s.candidate_id = c.id AND s.skill_id IN
+            <foreach collection="skillIds" item="id" open="(" separator="," close=")">#{id}</foreach>)
+           AND NOT EXISTS (SELECT 1 FROM applications a
+                            WHERE a.candidate_id = c.id AND a.is_deleted = FALSE
+                              AND (a.job_id = #{jobId} OR a.status = 'HIRED'))
+        <if test="candidateIds != null">
+           AND c.id IN <foreach collection="candidateIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+        <include refid="visibility"/>
+         ORDER BY c.id
+    </select>
 </mapper>

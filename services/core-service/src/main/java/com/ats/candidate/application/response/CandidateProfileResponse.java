@@ -1,5 +1,6 @@
 package com.ats.candidate.application.response;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -17,6 +18,7 @@ public record CandidateProfileResponse(
         boolean duplicate,
         Long duplicateOfId,
         List<SkillRef> skills,
+        BigDecimal experienceYears,
         List<CvResponse> cvs,
         List<CandidateApplicationResponse> applications,
         Instant createdAt,

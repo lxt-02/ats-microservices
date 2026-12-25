@@ -24,4 +24,6 @@ public class CandidateRecord extends SoftDeletableRecord {
     private String utmCampaign;
     private boolean duplicate;
     private Long duplicateOfId;
+    private Integer experienceMonths;
+    private boolean experienceEntered;
 }

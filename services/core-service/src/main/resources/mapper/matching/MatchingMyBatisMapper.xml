@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ats.matching.infrastructure.persistence.mapper.MatchingMyBatisMapper">
+
+    <insert id="insertScore">
+        INSERT INTO match_scores (application_id, job_id, candidate_id, applied_at)
+        VALUES (#{applicationId}, #{jobId}, #{candidateId}, #{appliedAt})
+    </insert>
+
+    <insert id="insertRequest" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO match_score_requests (application_id, candidate_id, job_id, created_at)
+        VALUES (#{applicationId}, #{candidateId}, #{jobId}, #{createdAt})
+    </insert>
+
+    <select id="findRequest" resultType="com.ats.matching.infrastructure.persistence.record.MatchScoreRequestRecord">
+        SELECT id, application_id, candidate_id, job_id, created_at FROM match_score_requests WHERE id = #{id}
+    </select>
+
+    <select id="findRequests" resultType="com.ats.matching.infrastructure.persistence.record.MatchScoreRequestRecord">
+        SELECT id, application_id, candidate_id, job_id, created_at
+          FROM match_score_requests
+         WHERE created_at &lt; #{createdBefore} AND id &gt; #{afterId}
+         ORDER BY id
+         LIMIT #{limit}
+    </select>
+
+    <delete id="deleteRequest">
+        DELETE FROM match_score_requests WHERE id = #{id}
+    </delete>
+
+    <select id="findTargets" resultType="com.ats.matching.infrastructure.persistence.record.MatchScoreRecord">
+        SELECT application_id, job_id, calculated_at
+          FROM match_scores
+        <where>
+            <choose>
+                <when test="applicationId != null">application_id = #{applicationId}</when>
+                <when test="candidateId != null">candidate_id = #{candidateId}</when>
+                <otherwise>job_id = #{jobId}</otherwise>
+            </choose>
+        </where>
+         ORDER BY application_id
+    </select>
+
+    <select id="lock" resultType="long" flushCache="true">
+        SELECT application_id
+          FROM match_scores
+         WHERE application_id IN
+        <foreach collection="applicationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY application_id
+           FOR UPDATE
+    </select>
+
+    <update id="updateScore">
+        UPDATE match_scores
+           SET score = #{score}, required_matched = #{requiredMatched}, breakdown = #{breakdown},
+               formula_version = #{formulaVersion}, calculated_at = #{now}
+         WHERE application_id = #{applicationId}
+    </update>
+
+    <select id="findRanked" resultType="com.ats.matching.infrastructure.persistence.record.MatchScoreRecord">
+        SELECT application_id, job_id, breakdown, formula_version, calculated_at
+          FROM match_scores
+         WHERE job_id = #{jobId}
+         ORDER BY CASE WHEN score IS NULL THEN 1 ELSE 0 END, score DESC, required_matched DESC, applied_at,
+                  application_id
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countByJob" resultType="long">
+        SELECT COUNT(*) FROM match_scores WHERE job_id = #{jobId}
+    </select>
+
+    <delete id="deleteByCandidate">
+        DELETE FROM match_scores WHERE candidate_id = #{candidateId}
+    </delete>
+
+    <insert id="insertInvitation" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO job_invitations (job_id, candidate_id, invited_by, invited_at)
+        VALUES (#{jobId}, #{candidateId}, #{invitedBy}, #{invitedAt})
+    </insert>
+
+    <select id="findInvitation" resultType="com.ats.matching.infrastructure.persistence.record.JobInvitationRecord">
+        SELECT id, job_id, candidate_id, invited_by, invited_at FROM job_invitations WHERE id = #{id}
+    </select>
+
+    <select id="findInvitationsOf" resultType="com.ats.matching.infrastructure.persistence.record.JobInvitationRecord">
+        SELECT id, job_id, candidate_id, invited_by, invited_at
+          FROM job_invitations
+         WHERE candidate_id IN
+        <foreach collection="candidateIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY id
+    </select>
+</mapper>

@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/** Row of table {@code jobs}. Required skills are rows of {@code job_skills}. */
+/** Row of table {@code jobs}. Skills are rows of {@code job_skills}. */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -33,6 +33,7 @@ public class JobRecord extends SoftDeletableRecord {
     private Long approvedBy;
     private Instant approvedAt;
     private String rejectionReason;
+    private Integer minExperienceYears;
     private String utmSource;
     private String utmMedium;
     private Instant publishedAt;

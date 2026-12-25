@@ -27,6 +27,8 @@ public final class CandidatePersistenceConverter {
         record.setUtmCampaign(candidate.getUtm().campaign());
         record.setDuplicate(candidate.isDuplicate());
         record.setDuplicateOfId(candidate.getDuplicateOfId());
+        record.setExperienceMonths(candidate.getExperienceMonths());
+        record.setExperienceEntered(candidate.isExperienceEntered());
         record.setCreatedAt(candidate.getCreatedAt());
         record.setUpdatedAt(candidate.getUpdatedAt());
         record.setCreatedBy(candidate.getCreatedBy());
@@ -49,7 +51,8 @@ public final class CandidatePersistenceConverter {
         return Candidate.restore(record.getId(), record.getUserId(), record.getFullName(), record.getEmail(),
                 record.getPhone(), CandidateStatus.valueOf(record.getStatus()), record.getSource(),
                 new UtmTracking(record.getUtmSource(), record.getUtmMedium(), record.getUtmCampaign()),
-                record.isDuplicate(), record.getDuplicateOfId(), skillIds, record.getCreatedAt(),
+                record.isDuplicate(), record.getDuplicateOfId(), skillIds,
+                record.getExperienceMonths(), record.isExperienceEntered(), record.getCreatedAt(),
                 record.getUpdatedAt(), record.getCreatedBy(), record.getUpdatedBy(), record.isDeleted(),
                 record.getDeletedAt());
     }

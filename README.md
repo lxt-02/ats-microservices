@@ -31,7 +31,7 @@ applicant-tracking-system/
 │   │                          #   job (job, skill, Career Site) · candidate (candidate, CV, pipeline)
 │   │                          #   interview (interview, mẫu Interview Notes) · offer (offer, duyệt offer)
 │   │                          #   sla (giới hạn thời gian từng vòng) ·
-│   │                          #   privacy (dữ liệu cá nhân) · reporting (báo cáo)
+│   │                          #   privacy (dữ liệu cá nhân) · matching (điểm phù hợp) · reporting (báo cáo)
 │   └── notification-service/  # :8083  email, mẫu email, email log   DB ats_notification
 ├── tests/system-tests/        # các test luồng xuyên service cũ (chưa chạy được, xem TODO)
 └── infras/                    # postgres (tạo 3 database), prometheus, grafana
@@ -108,7 +108,10 @@ Phân quyền 2 lớp:
 | GET/POST | `/api/v1/jobs`, `/api/v1/jobs/stats`, `/api/v1/jobs/{id}` (GET/PUT/DELETE) | Recruiter, Admin (HM xem) |
 | POST | `/api/v1/jobs/{id}/submit` `publish` `unpublish` `close` `reopen`, `/api/v1/jobs/bulk-actions` | Recruiter, Admin |
 | POST | `/api/v1/jobs/{id}/approve`, `/api/v1/jobs/{id}/reject` | Hiring Manager của job |
-| GET/POST | `/api/v1/skills` | Đọc: nội bộ; tạo: Admin |
+| GET/POST | `/api/v1/skills`, PUT `/{id}/alternative-names` `{names}` | Đọc: nội bộ; tạo, sửa tên khác: Admin |
+| GET | `/api/v1/jobs/{id}/ranked-applications?page=&size=` (đơn xếp theo điểm phù hợp, kèm giải thích) | Recruiter của job, Admin |
+| GET/POST | `/api/v1/jobs/{id}/past-candidates`, POST `/invitations` `{candidateIds, confirmed}` | Recruiter của job, Admin |
+| GET | `/internal/job-invitations/{id}/email` | notification-service (`X-Internal-Token`) |
 | GET | `/api/v1/candidates?keyword=&skillIds=&jobId=&source=&parseStatus=&duplicate=` | Recruiter, Admin |
 | GET/PUT | `/api/v1/candidates/{id}` | Recruiter, Admin (HM xem) |
 | POST | `/api/v1/candidates/import` (multipart `files`, `candidatesAgreed=true`, `jobId` tuỳ chọn) | Recruiter, Admin |
@@ -262,6 +265,22 @@ DRAFT → PENDING_APPROVAL → APPROVED → SENT → ACCEPTED / DECLINED / EXPIR
 - Đơn có từ trước migration V013 chỉ có đồng hồ từ lần chuyển vòng tiếp theo.
 - Ngày nghỉ trong lịch này cũng không được tự chọn khi xem trước khung giờ phỏng vấn.
 
+### Điểm phù hợp và ứng viên cũ (UC-02.22, UC-02.23, BRULE-23, BRULE-24)
+
+- Form job có thêm `preferredSkillIds` (kỹ năng nào trong `skillIds` là Preferred, còn lại là Required) và
+  `minExperienceYears` (0–30, tuỳ chọn), sửa được cả khi job đang đăng.
+- Điểm = 60 kỹ năng Required + 20 Preferred + 20 kinh nghiệm. Phần job không dùng thì chia trọng số cho các phần còn lại. Chỉ so kỹ
+  năng và kinh nghiệm; mỗi điểm lưu cách tính và phiên bản công thức. Điểm chỉ để sắp xếp, không loại hay ẩn đơn nào.
+- Tính ở nền sau khi parse CV, sửa hồ sơ, sửa yêu cầu của job (mọi đơn đang mở) hoặc mở lại đơn. Yêu cầu tính được ghi trong cùng
+  transaction, nên service dừng giữa chừng thì job nền mỗi phút (`ats.matching.score-cron`) tính nốt.
+- Kinh nghiệm đọc từ các khoảng thời gian trong mục kinh nghiệm của CV, khoảng trùng nhau chỉ tính một lần. Không đọc được thì điểm
+  có `incomplete`; recruiter nhập `experienceYears` ở hồ sơ, số đã nhập không bị CV ghi đè. CV parse trước migration V015 chưa có số
+  này: parse lại hoặc nhập tay.
+- Tên khác của kỹ năng (ReactJS là React) được dùng cho các CV parse sau khi thêm.
+- Ứng viên cũ: job đang đăng, trong phạm vi recruiter được xem, còn đồng ý lưu hồ sơ, có ít nhất một kỹ năng của job, chưa nộp job
+  này và chưa từng được tuyển; lấy 20 người điểm cao nhất. Mời không tạo đơn. Đã được mời cho job khác trong 30 ngày → 409
+  (`MATCHING_R3`), gửi lại với `confirmed=true` để vẫn mời. **Email mời chưa gửi** cho tới khi nối notification-service.
+
 ### Dữ liệu cá nhân (UC-01.14, UC-04.9, BRULE-26 – 29)
 
 - **Form nộp đơn phải gửi `privacyConsent=true`**, nếu không nhận 400 (`PRIVACY_R1`); đồng ý lưu hồ sơ cho job khác
@@ -366,6 +385,8 @@ Các test dưới đây nằm ở `tests/system-tests` (profile `system-tests`),
   lịch phỏng vấn, đổi cài đặt.
 - `PrivacyIntegrationTest` (trong core-service, chạy được): link một lần, tải dữ liệu, xoá khi đang có offer, service khác bị tắt,
   người đã được tuyển, hết hạn lưu, đồng ý khi nộp đơn và import.
+- `MatchingIntegrationTest` (trong core-service, chạy được): xếp hạng, đổi yêu cầu job, CV đang parse, tên khác của kỹ năng, gợi ý và
+  mời ứng viên cũ.
 - `OfferFlowIntegrationTest` (trong core-service, chạy được): duyệt 1 và 2 cấp, từ chối, revise, rút offer, trả lời qua link,
   hết hạn, nhắc duyệt, phân quyền xem lương, cùng lúc nhận và rút offer.
 - Unit test: chỉ số báo cáo, LinkedIn login, quy tắc mật khẩu/khoá/link 1 lần, Google login, refresh token, JWT, trạng thái Job, lọc HTML, kiểm tra file CV, đọc PDF/DOCX, trích xuất CV,

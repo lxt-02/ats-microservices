@@ -1,6 +1,7 @@
 package com.ats.job.application.usecase;
 
 import com.ats.job.application.command.UpdateJobCommand;
+import com.ats.job.application.event.JobRequirementsChangedEvent;
 import com.ats.job.application.response.JobResponse;
 import com.ats.job.application.service.BusinessClock;
 import com.ats.job.application.service.JobAccessPolicy;
@@ -10,6 +11,7 @@ import com.ats.job.domain.aggregate.Job;
 import com.ats.job.domain.repository.JobRepository;
 import com.ats.shared.exception.ConflictException;
 import com.ats.shared.security.CurrentUser;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.ats.job.application.service.JobReferenceValidator;
@@ -24,16 +26,18 @@ public class UpdateJobUseCase {
     private final JobAccessPolicy accessPolicy;
     private final JobReferenceValidator referenceValidator;
     private final JobResponseAssembler assembler;
+    private final ApplicationEventPublisher events;
     private final BusinessClock clock;
 
     public UpdateJobUseCase(JobRepository jobRepository, JobLoader jobLoader, JobAccessPolicy accessPolicy,
                             JobReferenceValidator referenceValidator, JobResponseAssembler assembler,
-                            BusinessClock clock) {
+                            ApplicationEventPublisher events, BusinessClock clock) {
         this.jobRepository = jobRepository;
         this.jobLoader = jobLoader;
         this.accessPolicy = accessPolicy;
         this.referenceValidator = referenceValidator;
         this.assembler = assembler;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -47,7 +51,12 @@ public class UpdateJobUseCase {
         JobDetails details = command.form().toDetails();
         referenceValidator.validate(details);
 
+        boolean sameRequirements = details.hasSameRequirementsAs(job.getDetails());
         job.revise(details, user.actor(), clock.today(), clock.now());
-        return assembler.toResponse(jobRepository.save(job));
+        Job saved = jobRepository.save(job);
+        if (!sameRequirements) {
+            events.publishEvent(new JobRequirementsChangedEvent(saved.getId()));
+        }
+        return assembler.toResponse(saved);
     }
 }

@@ -1,5 +1,6 @@
 package com.ats.candidate.application.usecase;
 
+import com.ats.candidate.application.event.CandidateProfileChangedEvent;
 import com.ats.candidate.application.port.out.CvFileStorage;
 import com.ats.candidate.application.port.out.CvTextExtractor;
 import com.ats.candidate.application.service.CandidateClock;
@@ -12,10 +13,14 @@ import com.ats.job.application.contract.SkillCatalog;
 import com.ats.job.application.contract.SkillInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.YearMonth;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -37,17 +42,19 @@ public class ParseCvUseCase {
     private final CvFileStorage storage;
     private final CvTextExtractor textExtractor;
     private final SkillCatalog skillCatalog;
+    private final ApplicationEventPublisher events;
     private final CandidateClock clock;
     private final CvDataExtractor dataExtractor = new CvDataExtractor();
 
     public ParseCvUseCase(CvRepository cvRepository, CandidateRepository candidateRepository,
                           CvFileStorage storage, CvTextExtractor textExtractor, SkillCatalog skillCatalog,
-                          CandidateClock clock) {
+                          ApplicationEventPublisher events, CandidateClock clock) {
         this.cvRepository = cvRepository;
         this.candidateRepository = candidateRepository;
         this.storage = storage;
         this.textExtractor = textExtractor;
         this.skillCatalog = skillCatalog;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -68,6 +75,7 @@ public class ParseCvUseCase {
         if (text == null || text.isBlank()) {
             cv.failParsing(now);
             cvRepository.save(cv);
+            events.publishEvent(new CandidateProfileChangedEvent(cv.getCandidateId()));
             return;
         }
         // PostgreSQL cannot store NUL characters, which some PDFs contain
@@ -76,9 +84,15 @@ public class ParseCvUseCase {
             text = text.substring(0, MAX_TEXT_LENGTH);
         }
 
-        Map<String, Long> skillIdsByName = skillCatalog.findAll().stream()
-                .collect(Collectors.toMap(SkillInfo::name, SkillInfo::id, (first, second) -> first));
-        CvDataExtractor.Result result = dataExtractor.extract(text, skillIdsByName.keySet());
+        Map<String, Long> skillIdsByName = new HashMap<>();
+        Map<String, String> namesToFind = new LinkedHashMap<>();
+        for (SkillInfo skill : skillCatalog.findAll()) {
+            skillIdsByName.putIfAbsent(skill.name(), skill.id());
+            namesToFind.put(skill.name(), skill.name());
+            skill.alternativeNames().forEach(name -> namesToFind.putIfAbsent(name, skill.name()));
+        }
+        CvDataExtractor.Result result = dataExtractor.extract(text, namesToFind,
+                YearMonth.from(now.atZone(clock.zone())));
         cv.completeParsing(text, result.data(), result.missingFields(), now);
         cvRepository.save(cv);
 
@@ -96,6 +110,7 @@ public class ParseCvUseCase {
                     .ifPresent(otherId -> candidate.markDuplicateOf(otherId, ACTOR, now));
         }
         candidateRepository.save(candidate);
+        events.publishEvent(new CandidateProfileChangedEvent(candidate.getId()));
     }
 
     /** MSG-CV-003 after an unexpected error, so the recruiter sees that the CV needs a manual review. */
@@ -104,6 +119,7 @@ public class ParseCvUseCase {
         cvRepository.findById(cvId).filter(Cv::isPendingParse).ifPresent(cv -> {
             cv.failParsing(clock.now());
             cvRepository.save(cv);
+            events.publishEvent(new CandidateProfileChangedEvent(cv.getCandidateId()));
         });
     }
 
