@@ -1,5 +1,9 @@
 package com.ats.shared.web;
 
+import org.springframework.beans.factory.ObjectProvider;
+import com.ats.shared.audit.AuditTrail;
+import com.ats.shared.audit.AuditEntry;
+import com.ats.shared.audit.AuditContext;
 import com.ats.shared.exception.AuthenticationFailedException;
 import com.ats.shared.exception.BusinessRuleException;
 import com.ats.shared.exception.ConflictException;
@@ -22,6 +26,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +40,12 @@ import java.util.Map;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private final ObjectProvider<AuditTrail> auditTrail;
+
+    public GlobalExceptionHandler(ObjectProvider<AuditTrail> auditTrail) {
+        this.auditTrail = auditTrail;
+    }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, BindException.class})
     public ResponseEntity<ApiResponse<List<FieldErrorDetail>>> handleValidation(BindException ex) {
@@ -65,8 +76,18 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), null);
     }
 
+    /** NFR-SEC-05: refused requests of signed-in users are in the audit log. */
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex,
+                                                                HttpServletRequest request) {
+        AuditContext context = AuditContext.current();
+        if (context.userId() != null) {
+            log.warn("User {} was refused {} {}", context.userId(), request.getMethod(), request.getRequestURI());
+            auditTrail.ifAvailable(trail -> trail.record(new AuditEntry("REQUEST", null,
+                    AuditEntry.Action.ACCESS_DENIED, List.of(new AuditEntry.Change("request", null,
+                    request.getMethod() + " " + request.getRequestURI())), context.userId(), context.ipAddress(),
+                    Instant.now())));
+        }
         return build(HttpStatus.FORBIDDEN, ex.getMessage(), null);
     }
 
