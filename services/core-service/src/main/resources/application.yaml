@@ -11,6 +11,17 @@ spring:
       max-file-size: 10MB
       max-request-size: 100MB
 
+springdoc:
+  swagger-ui:
+    enabled: ${ATS_API_DOCS_ENABLED:true}
+    urls:
+      - name: core-service
+        url: /api-docs/core-service
+      - name: identity-service
+        url: /api-docs/identity-service
+      - name: notification-service
+        url: /api-docs/notification-service
+
 server:
   port: ${SERVER_PORT:8082}
 

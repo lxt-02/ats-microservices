@@ -45,3 +45,7 @@ _backup/
 
 ### Uploaded CV files (local runs) ###
 data/
+
+### Backups and certificates ###
+/backups/
+/infras/gateway/certs/

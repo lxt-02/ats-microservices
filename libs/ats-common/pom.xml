@@ -15,6 +15,11 @@
     <description>Technical building blocks shared by every service: HTTP envelope, errors, security helpers, MyBatis</description>
 
     <dependencies>
+        <!-- API documentation from the controllers (NFR-QA-04) -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>

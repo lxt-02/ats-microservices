@@ -96,6 +96,15 @@ Mailpit. Chạy service từ IDE thì mặc định không gửi email (chỉ gh
 - **Gateway** là Nginx (`infras/gateway/nginx.conf`) chứ không phải service Java thứ tư (NFR-QA-12). Các link một lần bị giới hạn 10
   lần mỗi phút mỗi IP (429) và không bao giờ hiện trong log (NFR-SEC-09).
 
+- **Tài liệu API** (OpenAPI) tự sinh từ controller: `http://localhost:8080/swagger-ui/index.html`, chọn service ở góc trên, bấm
+  Authorize rồi dán `accessToken`. Đặt `ATS_API_DOCS_ENABLED=false` khi chạy công khai.
+- **Log JSON**: `ATS_LOG_FORMAT=ecs` để gửi vào hệ thống gom log (NFR-QA-04).
+- **HTTPS** (NFR-SEC-06): đặt chứng chỉ vào `infras/gateway/certs/` rồi
+  `docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build`. HTTP tự chuyển sang HTTPS, HSTS 1 năm.
+- **Sao lưu** (NFR-SAFE-01): `docker compose --profile backup up -d` dump cả ba database và file tải lên lúc 01:00 mỗi đêm vào
+  `./backups`, giữ 30 ngày. Cách phục hồi ghi ở đầu `infras/postgres/backup.sh`. Phục hồi tới một thời điểm bất kỳ
+  (point-in-time) cần bật WAL archiving ở máy chủ PostgreSQL thật, chưa có trong compose.
+
 ## Xác thực
 
 `identity-service` phát access token (JWT HS256, `ATS_JWT_SECRET`) và refresh token.

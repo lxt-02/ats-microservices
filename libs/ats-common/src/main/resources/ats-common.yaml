@@ -40,6 +40,12 @@ ats:
     # Shared secret for service-to-service calls to /internal/**
     token: ${ATS_INTERNAL_TOKEN:dev-only-change-this-internal-token}
 
+springdoc:
+  api-docs:
+    enabled: ${ATS_API_DOCS_ENABLED:true}
+    path: /api-docs/${spring.application.name}
+  paths-to-match: /api/**
+
 mybatis:
   mapper-locations: classpath*:mapper/**/*.xml
   type-handlers-package: com.ats.shared.infrastructure.mybatis

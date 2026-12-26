@@ -2,11 +2,11 @@
 #   docker compose up -d --build
 # With Prometheus (9090) and Grafana (3001):
 #   docker compose --profile monitoring up -d --build
-# Other profiles: antivirus (scans uploads).
+# Other profiles: antivirus (scans uploads), backup (every night). HTTPS: see docker-compose.tls.yml.
 #
 # 3 services, one PostgreSQL with a database per service, a single-node Kafka for events, and in front of them the
 # gateway. Addresses:
-#   http://localhost:8080  the API through the gateway
+#   http://localhost:8080  the API through the gateway; its documentation is at /swagger-ui/index.html
 #   http://localhost:8025  Mailpit: every email of the system, unless SPRING_MAIL_HOST names a real mail server
 #   8081-8083              identity, core and notification directly, for debugging
 # Memory: every Java service is capped at 400 MB (JAVA_OPTS in the Dockerfile uses 70% of it).
@@ -40,6 +40,9 @@ x-common-env: &common-env
   ATS_IDENTITY_URL: http://identity-service:8080
   ATS_CORE_URL: http://core-service:8080
   ATS_NOTIFICATION_URL: http://notification-service:8080
+  ATS_API_DOCS_ENABLED: ${ATS_API_DOCS_ENABLED:-true}
+  # "ecs" writes every log line as JSON for a log collector (NFR-QA-04)
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ${ATS_LOG_FORMAT:-}
   SERVER_PORT: 8080
 
 services:
@@ -121,6 +124,8 @@ services:
       - "8080:8080"
     volumes:
       - ./infras/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infras/gateway/routes.conf:/etc/nginx/ats/routes.conf:ro
+      - ./infras/gateway/http.conf:/etc/nginx/ats/server.conf:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
       interval: 10s
@@ -173,6 +178,27 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
       MP_MAX_MESSAGES: 1000
+
+  # NFR-SAFE-01: every night at 01:00 (GMT+7) a dump of each database and the uploaded files, kept for 30 days in ./backups
+  backup:
+    profiles: ["backup"]
+    image: postgres:17-alpine
+    container_name: ats-backup
+    restart: unless-stopped
+    mem_limit: 128m
+    entrypoint: ["sh", "/backup.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: ats
+      PGPASSWORD: ${ATS_DB_PASSWORD:-ats}
+      BACKUP_KEEP_DAYS: ${ATS_BACKUP_KEEP_DAYS:-30}
+    volumes:
+      - ./infras/postgres/backup.sh:/backup.sh:ro
+      - ${ATS_BACKUP_DIRECTORY:-./backups}:/backups
+      - core-data:/data:ro
+    depends_on:
+      db:
+        condition: service_healthy
 
   # Scans uploads for viruses. Set ATS_CLAMAV_HOST=clamav in .env. Needs about 1.5 GB of memory and some minutes for its
   # first download of signatures; until then uploads are refused.
