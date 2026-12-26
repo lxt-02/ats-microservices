@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiresRole(Roles.ADMIN)
 public class FailedEventController extends BaseController {
 
-    private static final int MAX_SIZE = 100;
+    private static final int MAX_SIZE = 50;
 
     private final ManageFailedEventsUseCase useCase;
 

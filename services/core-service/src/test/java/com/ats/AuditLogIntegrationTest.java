@@ -31,7 +31,7 @@ class AuditLogIntegrationTest extends CoreApiTest {
         assertTrue((Integer) JsonPath.read(log, "$.data.items[0].userId") > 0);
         assertEquals("127.0.0.1", JsonPath.read(log, "$.data.items[0].ipAddress"));
 
-        String candidates = log("?entityType=CANDIDATE&action=CREATE&size=100");
+        String candidates = log("?entityType=CANDIDATE&action=CREATE&size=50");
         assertTrue(candidates.contains("(hidden)"));
         assertFalse(candidates.contains(email) || candidates.contains("Test Candidate"), candidates);
     }

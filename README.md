@@ -104,6 +104,8 @@ Mailpit. Chạy service từ IDE thì mặc định không gửi email (chỉ gh
 - **Sao lưu** (NFR-SAFE-01): `docker compose --profile backup up -d` dump cả ba database và file tải lên lúc 01:00 mỗi đêm vào
   `./backups`, giữ 30 ngày. Cách phục hồi ghi ở đầu `infras/postgres/backup.sh`. Phục hồi tới một thời điểm bất kỳ
   (point-in-time) cần bật WAL archiving ở máy chủ PostgreSQL thật, chưa có trong compose.
+- **Tìm ứng viên nhanh** (NFR-PERF-06): chỉ mục trigram trong `db/postgresql/V021`. Thư mục `db/{vendor}` chỉ chạy trên đúng loại
+  database đó, nên test dùng H2 bỏ qua.
 
 ## Xác thực
 
@@ -182,7 +184,7 @@ Phân quyền 2 lớp:
 | GET | `/api/v1/auth/linkedin/authorize`, `/api/v1/auth/linkedin/callback` | Công khai (ứng viên) |
 | POST | `/api/v1/auth/me/email-verification` (gửi lại link xác minh) | Candidate |
 | GET | `/api/v1/me/applications` | Candidate (email đã xác minh) |
-| GET | `/api/v1/reports/pipeline`, `/sources?groupBy=SOURCE\|MEDIUM\|CAMPAIGN`, `/export?format=XLSX\|CSV` (lọc `jobId`, `departmentId`, `from`, `to`) | Recruiter/HM (job của mình), Admin |
+| GET | `/api/v1/reports/pipeline`, `/sources?groupBy=SOURCE\|MEDIUM\|CAMPAIGN`, `/export?format=XLSX\|CSV\|PDF` (lọc `jobId`, `departmentId`, `from`, `to`) | Recruiter/HM (job của mình), Admin |
 | GET | `/api/v1/users?role=HIRING_MANAGER&status=ACTIVE` | Admin, Recruiter |
 
 Luồng job: `DRAFT` → submit → `PENDING_APPROVAL` (nếu cần duyệt) → HM approve → `DRAFT` sẵn sàng publish →

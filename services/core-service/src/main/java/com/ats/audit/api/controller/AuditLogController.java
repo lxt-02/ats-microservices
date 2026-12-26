@@ -24,7 +24,7 @@ import java.time.LocalDate;
 @RequiresRole(Roles.ADMIN)
 public class AuditLogController extends BaseController {
 
-    private static final int MAX_SIZE = 100;
+    private static final int MAX_SIZE = 50;
 
     private final AuditLog auditLog;
 
