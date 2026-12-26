@@ -5,11 +5,10 @@ reporting) nằm chung trong `core-service`, tổ chức theo kiểu **DDD modul
 module khác qua interface trong `ats-contracts` (gọi trong cùng tiến trình). Khi cần scale, tách một module ra
 service riêng bằng cách thay bean cài đặt interface đó bằng HTTP client; code nghiệp vụ không phải sửa.
 
-**Phần giao tiếp giữa các service chưa có** (xem [TODO](#todo-phần-giao-tiếp-giữa-các-service)). Hiện chỉ
-`identity-service` tự chạy được; `core-service` và `notification-service` khởi động sẽ báo thiếu bean
-(`DepartmentDirectory`, `UserAccountContract`...) cho tới khi có HTTP client gọi sang identity.
+Các service nói chuyện với nhau qua API nội bộ (`/internal/**`) và sự kiện trên Kafka, xem
+[Giao tiếp giữa các service](#giao-tiếp-giữa-các-service).
 
-Stack: Java 21, Spring Boot 4.1, MyBatis, Flyway, PostgreSQL.
+Stack: Java 21, Spring Boot 4.1, MyBatis, Flyway, PostgreSQL, Kafka, Nginx (gateway).
 
 ## Cấu trúc
 
@@ -24,7 +23,7 @@ applicant-tracking-system/
 │                              #   InterviewDirectory (interview) · DepartmentDirectory, UserAccountContract (identity)
 │                              #   ApplicationSubmitted/StatusChanged/CandidateTransferred, InterviewScheduled/Cancelled, SlaAlertRaised,
 │                              #   OfferApprovalRequested/ApprovalCompleted/Sent/Closed,
-│                              #   PasswordResetRequested, EmailVerificationRequested
+│                              #   PasswordResetRequested, EmailVerificationRequested (chỉ trong identity)
 ├── services/
 │   ├── identity-service/      # :8081  auth + user + organization   DB ats_identity
 │   ├── core-service/          # :8082  modular monolith, DB ats_core, gồm các module:
@@ -33,8 +32,8 @@ applicant-tracking-system/
 │   │                          #   sla (giới hạn thời gian từng vòng) ·
 │   │                          #   privacy (dữ liệu cá nhân) · matching (điểm phù hợp) · reporting (báo cáo)
 │   └── notification-service/  # :8083  email, mẫu email, email log   DB ats_notification
-├── tests/system-tests/        # các test luồng xuyên service cũ (chưa chạy được, xem TODO)
-└── infras/                    # postgres (tạo 3 database), prometheus, grafana
+├── tests/system-tests/        # test luồng xuyên 3 service, chạy trên docker compose
+└── infras/                    # gateway (nginx), postgres (tạo 3 database), prometheus, grafana
 ```
 
 Mỗi service vẫn chia 4 tầng `api → application → domain ← infrastructure`, package giữ nguyên như monolith
@@ -56,36 +55,46 @@ Mỗi service vẫn chia 4 tầng `api → application → domain ← infrastruc
 # build + test toàn bộ
 mvn clean install
 
-# PostgreSQL (tự tạo 3 database) + các service
-docker compose up --build
+# toàn bộ hệ thống: PostgreSQL (tự tạo 3 database), Kafka, 3 service, gateway, Mailpit
+docker compose up -d --build
 
-# chạy 1 service từ IDE / Maven (cần PostgreSQL ở localhost:5432)
-docker compose up -d db
+# thêm Prometheus (:9090) và Grafana (:3001, admin/admin)
+docker compose --profile monitoring up -d --build
+
+# chạy 1 service từ IDE / Maven (cần PostgreSQL ở localhost:5432 và Kafka ở localhost:9092)
+docker compose up -d db kafka mailpit
 mvn -pl services/identity-service spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-## TODO: phần giao tiếp giữa các service
+| Địa chỉ | Là gì |
+|---|---|
+| http://localhost:8080 | API qua gateway: một địa chỉ cho mọi `/api/v1/...` |
+| http://localhost:8025 | Mailpit: mọi email hệ thống gửi, bấm được link trong email |
+| :8081, :8082, :8083 | identity, core, notification trực tiếp, để debug |
 
-1. **Gọi đồng bộ (REST nội bộ)**: với mỗi contract trong `ats-contracts`, service sở hữu mở API nội bộ
-   (ví dụ `GET /internal/jobs/{id}`), service dùng nó có một class cài đặt interface bằng `RestClient`
-   và khai báo `@Bean`. Cần: `DepartmentDirectory`, `UserAccountContract` (identity, dùng bởi core và notification);
-   `JobDirectory`, `ApplicationDirectory`, `InterviewDirectory` (core, dùng bởi notification). Các contract giữa
-   job, candidate, interview và offer đã chạy trong cùng tiến trình ở `core-service`.
-   Nhớ đổi lỗi HTTP (404, 403, 409) về lại exception tương ứng.
-   Trên Boot 4 cần thêm `spring-boot-starter-restclient` để có `RestClient.Builder`.
-2. **Xác thực ở từng service**: `JwtAuthenticationFilter` và `JwtTokenService` đang chỉ ở identity-service. Các
-   service khác cần kiểm tra token (đưa phần verify vào `ats-common`) để có `CurrentUser`.
-3. **Kafka**: các event trong `ats-contracts` đang chỉ là Spring event nội bộ. Event giữa các module trong core
-   (ví dụ `PipelineSyncListener` của interview) vẫn là Spring event. Cần publish lên Kafka (identity, core) và
-   consume ở notification (các listener gửi mail).
-   Cân nhắc outbox để không mất event khi transaction commit nhưng gửi Kafka lỗi, và chống xử lý trùng.
-4. **API gateway** (`services/api-gateway`, Spring Cloud Gateway) ở cổng 8080, route `/api/v1/...` tới từng service.
-   Lưu ý: Spring Cloud 2026.0.x đòi Spring Boot 4.2; với Boot 4.1 dùng Spring Cloud 2025.1.x hoặc nâng Boot.
-   Route `/api/v1/auth/**`, `/api/v1/users/**` tới identity; `/api/v1/notifications/**`, `/api/v1/email-templates/**`,
-   `/api/v1/email-logs/**`, `/api/v1/public/hm-actions/**` tới notification; còn lại tới core-service.
-5. **docker-compose**: thêm Kafka và gateway; khi có gateway thì bỏ `ports` của từng service.
-6. **Test xuyên service** (`tests/system-tests`): viết lại để chạy qua gateway trên stack thật; email và huỷ
-   phỏng vấn giờ xảy ra bất đồng bộ nên cần chờ/poll.
+Muốn gửi email thật thì điền `SPRING_MAIL_*` trong `.env` (xem `.env.example`); để trống `SPRING_MAIL_HOST` thì email vào
+Mailpit. Chạy service từ IDE thì mặc định không gửi email (chỉ ghi log `SKIPPED`), bật bằng `ATS_MAIL_ENABLED=true`,
+`SPRING_MAIL_HOST=localhost` và mở thêm cổng SMTP của Mailpit.
+
+## Giao tiếp giữa các service
+
+- **API nội bộ**: interface trong `ats-contracts` được service sở hữu mở ở `/internal/**` (header `X-Internal-Token`), service
+  khác gọi qua class `Http...` trong package `com.ats.integration`. Lỗi 404, 403, 409 thành lại exception tương ứng.
+  Gateway không cho gọi `/internal/**` từ ngoài.
+- **Sự kiện** (SRS 5.3.2, BRULE-30): event có `implements IntegrationEvent` được lưu vào `outbox_events` trong cùng transaction
+  với thay đổi mà nó báo, rồi `EventRelay` gửi sang topic `ats.events` theo thứ tự. Service nhận ghi `processed_events` cùng
+  transaction với việc nó làm, nên nhận lại cũng không làm hai lần. Lỗi 3 lần (sau 5 và 30 giây) thì sang
+  `ats.events.failed`; Admin xem, chạy lại hoặc bỏ qua ở `/api/v1/failed-events` (UC-04.10).
+- Event chỉ chứa mã và trạng thái: tên, lương, link được lấy qua API nội bộ lúc soạn email. Email có link (reset mật khẩu, xác
+  minh email) không đi qua Kafka: identity gọi thẳng `/internal/account-emails`.
+- Email được ghi cùng transaction với event rồi mới gửi; lỗi thì thử lại sau 1, 5, 15 phút (BRULE-15), soạn lại từ event
+  nên link và giờ hẹn luôn là mới nhất, việc không còn đúng nữa (đã hủy lịch) thì bỏ. Hỏng hẳn thì Admin có thông báo trong app.
+- Thêm event mới: tạo record `implements IntegrationEvent` trong `ats-contracts`, publish trong transaction, rồi thêm
+  `EventHandler` ở service nhận (ở notification: một dòng `on(...)` trong `NotificationPlanner`).
+- **Truy vết** (NFR-QA-11): gateway đặt `X-Correlation-Id`, id này nằm trong log của mọi service xử lý request và event của nó.
+  Grafana có số event chưa gửi, tuổi event cũ nhất, event lỗi; Prometheus báo khi event cũ nhất quá 5 phút.
+- **Gateway** là Nginx (`infras/gateway/nginx.conf`) chứ không phải service Java thứ tư (NFR-QA-12). Các link một lần bị giới hạn 10
+  lần mỗi phút mỗi IP (429) và không bao giờ hiện trong log (NFR-SEC-09).
 
 ## Xác thực
 
@@ -146,8 +155,10 @@ Phân quyền 2 lớp:
 | GET/POST | `/api/v1/public/personal-data/{token}`, POST `/export` (ZIP), `/withdraw-talent-pool`, `/erase` | Ứng viên qua link email |
 | GET/POST | `/api/v1/privacy/requests?all=`, POST `/{id}/retry`, `/close`, `/refuse` `{reason}` | Admin |
 | GET/PUT/POST | `/api/v1/privacy/settings`, `/api/v1/privacy/notices` | Admin |
-| GET/POST | `/internal/privacy-links/{id}/email`, `/internal/privacy-requests/{id}`, `/confirmations/{NOTIFICATION\|IDENTITY}`, `/last-email`, `/last-email/sent` | notification-service, identity-service (`X-Internal-Token`) |
+| GET/POST | `/internal/privacy-links/{id}/email`, `/internal/privacy-requests/{id}`, `/last-email`, `/last-email/sent` | notification-service, identity-service (`X-Internal-Token`) |
 | GET/POST/PUT | `/api/v1/interview-templates`, GET `/{id}/file` | Đọc/tải: Recruiter; tạo/sửa: Admin |
+| GET | `/api/v1/notifications?unreadOnly=&page=&size=`, `/unread-count`, POST `/{id}/read`, `/read-all` | Thông báo của người đang đăng nhập (Admin, Recruiter, HM) |
+| GET | `/api/v1/failed-events?page=&size=`, POST `/replay` `{ids}`, `/{id}/dismiss` `{reason}` | Admin |
 | POST | `/api/v1/notifications/interview-results` `{interviewIds}`, `/decisions` `{applicationIds, decision, message}` | Recruiter của job, Admin |
 | POST | `/api/v1/notifications/hm-profile-share` `{applicationId, message}` | Recruiter của job, Admin |
 | GET/POST | `/api/v1/public/hm-actions/{token}` `{decision: APPROVE\|REJECT, comment}` | HM qua link email (không cần đăng nhập) |
@@ -251,7 +262,7 @@ DRAFT → PENDING_APPROVAL → APPROVED → SENT → ACCEPTED / DECLINED / EXPIR
 - Link (BRULE-20) chỉ lưu hash của token; mở link (GET) không đổi gì, trả lời bằng POST. Link hết tác dụng khi offer đổi
   trạng thái (`OFFER_R5`).
 - Lương chỉ recruiter của job, người duyệt và ứng viên xem được (NFR-SEC-10), Admin cũng nhận 403. Event không chứa lương
-  hay token: notification-service gọi API nội bộ để lấy nội dung email kèm link mới. **Phần gửi email chưa nối** (xem TODO).
+ hay token: notification-service gọi API nội bộ để lấy nội dung email kèm link mới.
 
 ### Giới hạn thời gian từng vòng (UC-02.24, UC-04.8, BRULE-25)
 
@@ -279,7 +290,7 @@ DRAFT → PENDING_APPROVAL → APPROVED → SENT → ACCEPTED / DECLINED / EXPIR
 - Tên khác của kỹ năng (ReactJS là React) được dùng cho các CV parse sau khi thêm.
 - Ứng viên cũ: job đang đăng, trong phạm vi recruiter được xem, còn đồng ý lưu hồ sơ, có ít nhất một kỹ năng của job, chưa nộp job
   này và chưa từng được tuyển; lấy 20 người điểm cao nhất. Mời không tạo đơn. Đã được mời cho job khác trong 30 ngày → 409
-  (`MATCHING_R3`), gửi lại với `confirmed=true` để vẫn mời. **Email mời chưa gửi** cho tới khi nối notification-service.
+  (`MATCHING_R3`), gửi lại với `confirmed=true` để vẫn mời.
 
 ### Dữ liệu cá nhân (UC-01.14, UC-04.9, BRULE-26 – 29)
 
@@ -292,8 +303,8 @@ DRAFT → PENDING_APPROVAL → APPROVED → SENT → ACCEPTED / DECLINED / EXPIR
   thì báo Admin một lần. Người đã được tuyển thì Admin đóng hoặc từ chối yêu cầu.
 - Hết hạn lưu (chạy 02:00 mỗi đêm, `ats.privacy.retention-cron`): 30 ngày sau khi đơn cuối đóng, 12 tháng nếu đồng ý lưu hồ sơ.
   Thời hạn không bắt đầu trước lúc chạy migration V014, nên ứng viên cũ không bị xoá ngay đêm đầu.
-- **notification-service và identity-service chưa nối** (xem TODO): core-service xoá phần của mình ngay, nhưng yêu cầu còn ở
-  `IN_PROGRESS` và email có link chưa được gửi.
+- notification-service và identity-service nhận event `CandidateErasureRequested`, xoá phần của mình rồi báo lại bằng
+  `CandidateErasureConfirmed`; đủ cả hai thì yêu cầu mới xong và ứng viên nhận email cuối.
 
 ### Tài khoản ứng viên (UC-01.7 – 01.10)
 
@@ -364,30 +375,22 @@ mvn test
 Mỗi service có unit test của mình và chạy trên H2 chế độ PostgreSQL.
 - `identity-service`: `ApiIntegrationTest` (filter, controller, MyBatis, Flyway qua HTTP), `IdentityServiceContextTest`.
 
-Các test dưới đây nằm ở `tests/system-tests` (profile `system-tests`), chưa chạy được cho tới khi các service gọi
-được nhau (xem TODO):
-- `JobCandidateFlowIntegrationTest`: tạo job → duyệt → publish → Career Site → nộp đơn kèm CV → parse → tìm kiếm,
-  import CV hàng loạt, phân quyền và cách ly dữ liệu giữa recruiter.
-- `PipelineIntegrationTest`: board Kanban, chuyển trạng thái, ghi chú, transfer, quyết định HM, offer, reopen,
-  assignment status, cấu hình cột Kanban và phân quyền.
-- `InterviewIntegrationTest`: mẫu Interview Notes, lên lịch (đơn lẻ và theo lô), đổi lịch, import kết quả hợp lệ/sai
-  mẫu, danh sách đã phỏng vấn, vòng HM và liên kết với pipeline.
-- `NotificationIntegrationTest`: auto-reply, thư mời kèm file, kết quả phỏng vấn, email hàng loạt, email có nút cho HM,
-  thư từ chối, sửa mẫu, log và thử lại khi gửi lỗi (SMTP được thay bằng `RecordingEmailGateway`).
-- `CandidateAccountIntegrationTest`: đăng ký, xác minh email, đơn của tôi, đăng nhập và khoá tài khoản, quên/đặt lại
-  mật khẩu, chuyển hướng LinkedIn.
-- `ReportingIntegrationTest`: phễu, tỉ lệ chuyển đổi, team, nguồn UTM, phạm vi dữ liệu, xuất Excel/CSV.
-- `JobOpeningsIntegrationTest` (trong core-service, chạy được): giới hạn chỗ tuyển, 20 offer cùng gửi cho chỗ cuối, sửa
+- `notification-service`: `EventNotificationIntegrationTest` (mọi loại event tới email và thông báo, file .ics, gửi lại với link mới,
+  xoá dữ liệu ứng viên).
+- `tests/system-tests` (`RecruitmentSystemTest`): từ nộp đơn đến nhận offer và xoá dữ liệu cá nhân, đọc email từ Mailpit. Chạy
+  khi docker compose đang chạy: `mvn -Psystem-tests verify -pl tests/system-tests`
+
+- `JobOpeningsIntegrationTest` (core-service): giới hạn chỗ tuyển, 20 offer cùng gửi cho chỗ cuối, sửa
   job trên bản cũ.
-- `InterviewBookingIntegrationTest` (trong core-service, chạy được): mở khung giờ, 50 người cùng chọn một giờ, đổi lịch một lần,
+- `InterviewBookingIntegrationTest` (core-service): mở khung giờ, 50 người cùng chọn một giờ, đổi lịch một lần,
   hạn của thư mời, nhắc lịch.
-- `StageTimeLimitIntegrationTest` (trong core-service, chạy được): cảnh báo từng mức, nhiều instance cùng kiểm tra, đồng hồ đi theo
+- `StageTimeLimitIntegrationTest` (core-service): cảnh báo từng mức, nhiều instance cùng kiểm tra, đồng hồ đi theo
   lịch phỏng vấn, đổi cài đặt.
-- `PrivacyIntegrationTest` (trong core-service, chạy được): link một lần, tải dữ liệu, xoá khi đang có offer, service khác bị tắt,
+- `PrivacyIntegrationTest` (core-service): link một lần, tải dữ liệu, xoá khi đang có offer, service khác bị tắt,
   người đã được tuyển, hết hạn lưu, đồng ý khi nộp đơn và import.
-- `MatchingIntegrationTest` (trong core-service, chạy được): xếp hạng, đổi yêu cầu job, CV đang parse, tên khác của kỹ năng, gợi ý và
+- `MatchingIntegrationTest` (core-service): xếp hạng, đổi yêu cầu job, CV đang parse, tên khác của kỹ năng, gợi ý và
   mời ứng viên cũ.
-- `OfferFlowIntegrationTest` (trong core-service, chạy được): duyệt 1 và 2 cấp, từ chối, revise, rút offer, trả lời qua link,
+- `OfferFlowIntegrationTest` (core-service): duyệt 1 và 2 cấp, từ chối, revise, rút offer, trả lời qua link,
   hết hạn, nhắc duyệt, phân quyền xem lương, cùng lúc nhận và rút offer.
 - Unit test: chỉ số báo cáo, LinkedIn login, quy tắc mật khẩu/khoá/link 1 lần, Google login, refresh token, JWT, trạng thái Job, lọc HTML, kiểm tra file CV, đọc PDF/DOCX, trích xuất CV,
   máy trạng thái đơn ứng tuyển (`JobApplicationTest`), phỏng vấn, kiểm tra mẫu Interview Notes, đọc Excel.

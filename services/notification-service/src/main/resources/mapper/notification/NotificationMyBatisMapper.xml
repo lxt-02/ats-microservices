@@ -29,21 +29,22 @@
 
     <sql id="logColumns">
         id, email_type, template_version, recipient, subject, body_html, application_id, interview_id, attachments,
-        status, attempts, last_error, next_attempt_at, sent_at, created_at, created_by
+        event_id, status, attempts, last_error, next_attempt_at, sent_at, created_at, created_by
     </sql>
 
     <insert id="insertLog" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
         INSERT INTO email_logs (email_type, template_version, recipient, subject, body_html, application_id,
-                                interview_id, attachments, status, attempts, last_error, next_attempt_at, sent_at,
-                                created_at, created_by)
+                                interview_id, attachments, event_id, status, attempts, last_error, next_attempt_at,
+                                sent_at, created_at, created_by)
         VALUES (#{emailType}, #{templateVersion}, #{recipient}, #{subject}, #{bodyHtml}, #{applicationId},
-                #{interviewId}, #{attachments}, #{status}, #{attempts}, #{lastError}, #{nextAttemptAt}, #{sentAt},
+                #{interviewId}, #{attachments}, #{eventId}, #{status}, #{attempts}, #{lastError}, #{nextAttemptAt}, #{sentAt},
                 #{createdAt}, #{createdBy})
     </insert>
 
     <update id="updateLog">
         UPDATE email_logs
-           SET status = #{status}, attempts = #{attempts}, last_error = #{lastError},
+           SET status = #{status}, attempts = #{attempts},
+               last_error = CASE WHEN recipient IS NOT NULL THEN #{lastError} END,
                next_attempt_at = #{nextAttemptAt}, sent_at = #{sentAt}
          WHERE id = #{id}
     </update>
@@ -59,6 +60,36 @@
          ORDER BY next_attempt_at, id
          LIMIT #{limit}
     </select>
+
+    <update id="claimLog">
+        UPDATE email_logs SET next_attempt_at = #{until}
+         WHERE id = #{id} AND status = 'PENDING' AND next_attempt_at &lt;= #{now}
+    </update>
+
+    <select id="findSentWithContent"
+            resultType="com.ats.notification.infrastructure.persistence.record.EmailLogRecord">
+        SELECT <include refid="logColumns"/> FROM email_logs
+         WHERE email_type = #{type} AND status = 'SENT' AND recipient IS NOT NULL
+         ORDER BY id
+         LIMIT #{limit}
+    </select>
+
+    <update id="removeLogContent">
+        UPDATE email_logs SET recipient = NULL, subject = NULL, body_html = NULL, last_error = NULL WHERE id = #{id}
+    </update>
+
+    <update id="eraseLogs">
+        UPDATE email_logs
+           SET recipient = NULL, subject = NULL, body_html = NULL, attachments = NULL, next_attempt_at = NULL,
+               last_error = CASE WHEN status = 'PENDING' THEN 'Cancelled: the candidate was erased' END,
+               status = CASE WHEN status = 'PENDING' THEN 'SKIPPED' ELSE status END
+         WHERE (LOWER(recipient) = LOWER(#{email})
+                AND email_type IN ('PRIVACY_LINK', 'JOB_INVITATION', 'PASSWORD_RESET', 'EMAIL_VERIFICATION'))
+        <if test="applicationIds != null and !applicationIds.isEmpty()">
+            OR application_id IN
+            <foreach collection="applicationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+    </update>
 
     <select id="countActiveLogs" resultType="int">
         SELECT COUNT(*) FROM email_logs

@@ -78,7 +78,7 @@ public class ChangeInterviewUseCase {
         Interview saved = interviewRepository.save(interview);
         slotRepository.cancelByInterview(saved.getId(), user.actor(), clock.now());
         events.publishEvent(new InterviewCancelledEvent(saved.getId(), saved.getApplicationId(),
-                saved.getRound().name(), saved.getCancelReason(), true));
+                saved.getRound().name(), true));
         return assembler.toResponse(saved);
     }
 }

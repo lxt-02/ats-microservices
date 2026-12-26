@@ -2,17 +2,26 @@ package com.ats.notification.application.service;
 
 import com.ats.candidate.application.contract.ApplicationDirectory;
 import com.ats.candidate.application.contract.ApplicationInfo;
+import com.ats.interview.application.contract.BookingEmail;
 import com.ats.interview.application.contract.InterviewInfo;
 import com.ats.job.application.contract.JobDirectory;
 import com.ats.job.application.contract.JobInfo;
+import com.ats.matching.application.contract.JobInvitationEmail;
 import com.ats.notification.domain.enums.EmailType;
 import com.ats.notification.domain.valueobject.AttachmentRef;
+import com.ats.offer.application.contract.OfferEmail;
 import com.ats.organization.application.contract.DepartmentDirectory;
+import com.ats.privacy.application.contract.PrivacyAnswerEmail;
+import com.ats.privacy.application.contract.PrivacyLinkEmail;
 import com.ats.shared.infrastructure.time.ClockConfiguration;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +38,8 @@ public class EmailComposer {
             .withZone(ClockConfiguration.BUSINESS_ZONE);
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("MMM dd, yyyy 'at' h:mm a",
             Locale.ENGLISH).withZone(ClockConfiguration.BUSINESS_ZONE);
+
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH);
 
     private final ApplicationDirectory applications;
     private final JobDirectory jobs;
@@ -65,7 +76,7 @@ public class EmailComposer {
     public EmailRequest autoReply(ApplicationInfo application, String actor) {
         Map<String, String> vars = common(application);
         vars.put("submittedAt", DATE_TIME.format(application.appliedAt()));
-        vars.put("trackUrl", settings.getCareerSiteUrl() + "/applications/" + application.id());
+        vars.put("trackUrl", settings.getCareerSiteUrl() + "/my-applications");
         return new EmailRequest(EmailType.AUTO_REPLY, application.candidateEmail(), vars, application.id(), null,
                 List.of(), actor);
     }
@@ -106,11 +117,12 @@ public class EmailComposer {
 
         Map<String, String> candidateVars = new HashMap<>(base);
         EmailRequest toCandidate = new EmailRequest(EmailType.INTERVIEW_INVITATION, application.candidateEmail(),
-                candidateVars, application.id(), interview.id(), List.of(), actor);
+                candidateVars, application.id(), interview.id(), List.of(calendar(interview)), actor);
 
         Map<String, String> panelVars = new HashMap<>(base);
         panelVars.put("candidateEmail", application.candidateEmail());
-        List<AttachmentRef> files = new java.util.ArrayList<>();
+        List<AttachmentRef> files = new ArrayList<>();
+        files.add(calendar(interview));
         if (application.cvId() != null) {
             files.add(new AttachmentRef(AttachmentRef.Kind.CV, application.id()));
         }
@@ -141,14 +153,121 @@ public class EmailComposer {
         Map<String, String> panel = new HashMap<>(base);
         panel.put("recipientName", interview.interviewerName());
         EmailRequest toPanel = new EmailRequest(EmailType.INTERVIEW_CANCELLED, interview.interviewerEmail(), panel,
-                application.id(), interview.id(), List.of(), actor);
+                application.id(), interview.id(), List.of(calendar(interview)), actor);
         if (!notifyCandidate) {
             return List.of(toPanel);
         }
         Map<String, String> candidate = new HashMap<>(base);
         candidate.put("recipientName", application.candidateName());
         return List.of(new EmailRequest(EmailType.INTERVIEW_CANCELLED, application.candidateEmail(), candidate,
-                application.id(), interview.id(), List.of(), actor), toPanel);
+                application.id(), interview.id(), List.of(calendar(interview)), actor), toPanel);
+    }
+
+    /** The candidate, then the interviewer. {@code hoursBefore} is 24 or 2. */
+    public List<EmailRequest> reminders(ApplicationInfo application, InterviewInfo interview, int hoursBefore,
+                                        String actor) {
+        Map<String, String> base = common(application);
+        base.putAll(slot(interview));
+        base.put("startsIn", hoursBefore + " hours");
+        Map<String, String> candidate = new HashMap<>(base);
+        candidate.put("recipientName", application.candidateName());
+        Map<String, String> panel = new HashMap<>(base);
+        panel.put("recipientName", interview.interviewerName());
+        return List.of(new EmailRequest(EmailType.INTERVIEW_REMINDER, application.candidateEmail(), candidate,
+                application.id(), interview.id(), List.of(), actor), new EmailRequest(EmailType.INTERVIEW_REMINDER,
+                interview.interviewerEmail(), panel, application.id(), interview.id(), List.of(), actor));
+    }
+
+    public EmailRequest booking(BookingEmail booking, String actor) {
+        Map<String, String> vars = new HashMap<>();
+        vars.put("candidateName", booking.recipientName());
+        vars.put("jobTitle", booking.jobTitle());
+        vars.put("roundName", roundName(booking.round()));
+        vars.put("bookingUrl", settings.getCareerSiteUrl() + "/interview-bookings/" + booking.linkToken());
+        vars.put("expiresAt", DATE_TIME.format(booking.expiresAt()));
+        return new EmailRequest(EmailType.INTERVIEW_BOOKING, booking.recipientEmail(), vars, booking.applicationId(),
+                null, List.of(), actor);
+    }
+
+    public EmailRequest offer(OfferEmail offer, String actor) {
+        Map<String, String> vars = terms(offer);
+        vars.put("offerUrl", settings.getCareerSiteUrl() + "/offers/" + offer.linkToken());
+        vars.put("expiresAt", DATE_TIME.format(offer.expiresAt()));
+        return new EmailRequest(EmailType.OFFER, offer.recipientEmail(), vars, offer.applicationId(), null, List.of(),
+                actor);
+    }
+
+    public EmailRequest offerApproval(OfferEmail offer, boolean reminder, String actor) {
+        Map<String, String> vars = terms(offer);
+        vars.put("approverName", offer.recipientName());
+        vars.put("reminderPrefix", reminder ? "Reminder: " : "");
+        vars.put("jobSalary", offer.jobSalaryMin() == null && offer.jobSalaryMax() == null ? "Not set"
+                : money(offer.jobSalaryMin(), offer.jobCurrency()) + " to " + money(offer.jobSalaryMax(),
+                offer.jobCurrency()));
+        vars.put("reason", text(offer.approvalReason()));
+        vars.put("internalNotes", text(offer.internalNotes()));
+        vars.put("reviewUrl", settings.getPortalUrl() + "/offer-approvals/" + offer.linkToken());
+        return new EmailRequest(EmailType.OFFER_APPROVAL, offer.recipientEmail(), vars, offer.applicationId(), null,
+                List.of(), actor);
+    }
+
+    private static Map<String, String> terms(OfferEmail offer) {
+        Map<String, String> vars = new HashMap<>();
+        vars.put("candidateName", offer.candidateName());
+        vars.put("jobTitle", offer.jobTitle());
+        vars.put("teamName", text(offer.team()));
+        vars.put("baseSalary", money(offer.baseSalary(), offer.currency()));
+        vars.put("startDate", offer.startDate().format(DAY));
+        vars.put("candidateNotes", text(offer.candidateNotes()));
+        return vars;
+    }
+
+    /** To the candidate; {@code outcome} is ACCEPTED, DECLINED, EXPIRED or WITHDRAWN. */
+    public EmailRequest offerClosed(ApplicationInfo application, String outcome, String actor) {
+        Map<String, String> vars = common(application);
+        vars.put("message", switch (outcome) {
+            case "ACCEPTED" -> "Thank you for accepting our offer. We look forward to working with you, and your"
+                    + " recruiter will contact you about the next steps.";
+            case "DECLINED" -> "We have received your answer and are sorry that you will not join us this time."
+                    + " Thank you for your interest, and we wish you every success.";
+            case "EXPIRED" -> "Our offer has expired without an answer. If you are still interested, please contact"
+                    + " your recruiter.";
+            case "WITHDRAWN" -> "Our offer is no longer available. Please contact your recruiter for details.";
+            default -> throw new IllegalArgumentException("Unknown offer outcome: " + outcome);
+        });
+        return new EmailRequest(EmailType.OFFER_CLOSED, application.candidateEmail(), vars, application.id(), null,
+                List.of(), actor);
+    }
+
+    public EmailRequest jobInvitation(JobInvitationEmail invitation, String actor) {
+        Map<String, String> vars = new HashMap<>();
+        vars.put("candidateName", invitation.candidateName());
+        vars.put("jobTitle", invitation.jobTitle());
+        vars.put("jobUrl", settings.getCareerSiteUrl() + "/careers/" + invitation.jobId());
+        return new EmailRequest(EmailType.JOB_INVITATION, invitation.recipientEmail(), vars, null, null, List.of(),
+                actor);
+    }
+
+    public EmailRequest privacyLink(PrivacyLinkEmail link, String actor) {
+        return new EmailRequest(EmailType.PRIVACY_LINK, link.recipientEmail(), Map.of(
+                "dataUrl", settings.getCareerSiteUrl() + "/personal-data/" + link.linkToken(),
+                "expiresAt", DATE_TIME.format(link.expiresAt())), null, null, List.of(), actor);
+    }
+
+    public EmailRequest privacyAnswer(PrivacyAnswerEmail answer, String actor) {
+        return new EmailRequest(EmailType.PRIVACY_ANSWER, answer.recipientEmail(), Map.of("message",
+                answer.message()), null, null, List.of(), actor);
+    }
+
+    /** {@code path} is a page of the portal. */
+    public EmailRequest staffNotice(String email, String name, String title, String message, String path,
+                                    Long applicationId, String actor) {
+        return new EmailRequest(EmailType.STAFF_NOTICE, email, Map.of("recipientName", name, "title", title,
+                "message", message, "openUrl", settings.getPortalUrl() + path), applicationId, null, List.of(), actor);
+    }
+
+    public String jobTitle(Long jobId) {
+        return jobs.findById(jobId).map(JobInfo::title).orElse("");
     }
 
     public EmailRequest profileShare(ApplicationInfo application, String managerName, String managerEmail,
@@ -180,6 +299,19 @@ public class EmailComposer {
                 + rawToken);
         vars.put("expiresAt", DATE_TIME.format(expiresAt));
         return new EmailRequest(type, email, vars, null, null, List.of(), "auth");
+    }
+
+    private static AttachmentRef calendar(InterviewInfo interview) {
+        return new AttachmentRef(AttachmentRef.Kind.CALENDAR, interview.id());
+    }
+
+    private static String money(BigDecimal amount, String currency) {
+        return amount == null ? "?" : new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.ENGLISH))
+                .format(amount) + " " + currency;
+    }
+
+    private static String text(String value) {
+        return value == null ? "" : value;
     }
 
     private static Map<String, String> slot(InterviewInfo interview) {

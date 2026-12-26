@@ -13,6 +13,7 @@ import com.ats.user.domain.valueobject.UserId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -30,6 +31,12 @@ public class UserAccountService implements UserAccountContract {
     @Transactional(readOnly = true)
     public Optional<UserResponse> findById(Long userId) {
         return userRepository.findById(UserId.of(userId)).map(UserResponses::from);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UserResponse> findActiveByRole(String role) {
+        return userRepository.findActiveByRole(UserRole.valueOf(role)).stream().map(UserResponses::from).toList();
     }
 
     @Override

@@ -36,7 +36,7 @@ class NotificationDomainTest {
 
     @Test
     void retriesAfterOneFiveAndFifteenMinutesThenFails() {
-        EmailLog log = EmailLog.queue(EmailType.AUTO_REPLY, 1, "a@b.dev", "s", "b", 1L, null, List.of(), "x", NOW);
+        EmailLog log = EmailLog.queue(EmailType.AUTO_REPLY, 1, "a@b.dev", "s", "b", 1L, null, List.of(), null, "x", NOW);
         log.markFailed("timeout", NOW);
         assertEquals(EmailStatus.PENDING, log.getStatus());
         assertEquals(NOW.plus(Duration.ofMinutes(1)), log.getNextAttemptAt());
@@ -50,7 +50,7 @@ class NotificationDomainTest {
         assertNull(log.getNextAttemptAt());
 
         EmailLog sensitive = EmailLog.queue(EmailType.HM_PROFILE_SHARE, 1, "hm@b.dev", "s", "b", 1L, null,
-                List.of(), "x", NOW);
+                List.of(), null, "x", NOW);
         sensitive.markFailed("timeout", NOW);
         assertEquals(EmailStatus.FAILED, sensitive.getStatus(), "one-time links are not retried");
     }

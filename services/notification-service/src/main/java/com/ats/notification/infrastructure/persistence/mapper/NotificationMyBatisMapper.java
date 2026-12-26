@@ -27,6 +27,14 @@ public interface NotificationMyBatisMapper {
 
     List<EmailLogRecord> findDueLogs(@Param("now") Instant now, @Param("limit") int limit);
 
+    int claimLog(@Param("id") Long id, @Param("now") Instant now, @Param("until") Instant until);
+
+    List<EmailLogRecord> findSentWithContent(@Param("type") String type, @Param("limit") int limit);
+
+    int removeLogContent(@Param("id") Long id);
+
+    int eraseLogs(@Param("applicationIds") List<Long> applicationIds, @Param("email") String email);
+
     int countActiveLogs(@Param("type") String type, @Param("applicationId") Long applicationId);
 
     List<EmailLogRecord> searchLogs(@Param("q") EmailLogSearchQuery query, @Param("limit") int limit,

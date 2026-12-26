@@ -25,6 +25,7 @@ public record InterviewInfo(
         String result,
         BigDecimal score,
         String comments,
-        LocalDate interviewDate
+        LocalDate interviewDate,
+        String cancelReason
 ) {
 }

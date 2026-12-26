@@ -2,6 +2,8 @@ package com.ats.user.infrastructure.persistence.repository;
 
 import com.ats.user.domain.aggregate.User;
 import com.ats.user.domain.enums.AuthProvider;
+import com.ats.user.domain.enums.UserRole;
+import com.ats.user.domain.enums.UserStatus;
 import com.ats.user.domain.repository.UserRepository;
 import com.ats.user.domain.valueobject.Email;
 import com.ats.user.domain.valueobject.UserId;
@@ -10,6 +12,7 @@ import com.ats.user.infrastructure.persistence.mapper.UserMyBatisMapper;
 import com.ats.user.infrastructure.persistence.record.UserRecord;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -51,5 +54,23 @@ public class MyBatisUserRepository implements UserRepository {
     @Override
     public boolean existsByEmail(Email email) {
         return mapper.existsActiveByEmail(email.value());
+    }
+
+    @Override
+    public List<User> findActiveByRole(UserRole role) {
+        return mapper.searchActive(null, role.name(), UserStatus.ACTIVE.name(), Integer.MAX_VALUE, 0).stream()
+                .map(UserPersistenceConverter::toAggregate).toList();
+    }
+
+    @Override
+    public void eraseCandidates(Email email) {
+        List<Long> ids = mapper.findCandidateIds(email.value());
+        if (!ids.isEmpty()) {
+            mapper.unlinkRefreshTokens(ids);
+            mapper.deleteRefreshTokens(ids);
+            mapper.deleteAuthTokens(ids);
+            mapper.deleteLockouts(ids);
+            mapper.deleteUsers(ids);
+        }
     }
 }

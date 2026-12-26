@@ -7,6 +7,7 @@ import com.ats.auth.domain.repository.RefreshTokenRepository;
 import com.ats.organization.application.contract.DepartmentDirectory;
 import com.ats.user.application.service.UserAccountService;
 import com.ats.user.application.service.UserLoader;
+import com.ats.user.domain.enums.UserRole;
 import com.ats.user.domain.aggregate.User;
 import com.ats.user.domain.enums.AuthProvider;
 import com.ats.user.domain.repository.UserRepository;
@@ -85,6 +86,16 @@ final class AuthTestFixtures {
         @Override
         public boolean existsByEmail(Email email) {
             return findByEmail(email).isPresent();
+        }
+
+        @Override
+        public List<User> findActiveByRole(UserRole role) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void eraseCandidates(Email email) {
+            throw new UnsupportedOperationException();
         }
 
         int count() {

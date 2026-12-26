@@ -10,6 +10,10 @@ server:
   port: ${SERVER_PORT:8081}
 
 ats:
+  core:
+    url: ${ATS_CORE_URL:http://localhost:8082}
+  notification:
+    url: ${ATS_NOTIFICATION_URL:http://localhost:8083}
   security:
     # /api/** paths reachable without an access token (prefix match)
     public-paths:

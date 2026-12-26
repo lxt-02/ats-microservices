@@ -58,12 +58,15 @@ public class EmailLogUseCase {
 
     public EmailLogResponse retry(Long id) {
         EmailLog log = load(id);
-        if (log.getStatus() != EmailStatus.FAILED || log.getType().isSensitive()) {
+        if (log.getStatus() != EmailStatus.FAILED || !log.canBeSentAgain()) {
             throw NotificationRuleViolation.notRetryable();
         }
         log.requeue(clock.instant());
         EmailLog saved = repository.save(log);
-        worker.deliverAll(List.of(new EmailDispatcher.Queued(saved, saved.getBodyHtml())));
+        // an email of an event is prepared anew by EmailRetryJob within a minute
+        if (saved.getEventId() == null) {
+            worker.deliverAll(List.of(new EmailDispatcher.Queued(saved, saved.getBodyHtml())));
+        }
         return toResponse(saved, false);
     }
 

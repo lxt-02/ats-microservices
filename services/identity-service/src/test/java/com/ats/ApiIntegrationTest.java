@@ -3,6 +3,11 @@ package com.ats;
 import com.ats.auth.application.port.out.AccessTokenIssuer;
 import com.ats.auth.application.response.AuthTokenResponse;
 import com.ats.auth.application.service.AuthSessionService;
+import com.ats.privacy.application.contract.ErasureOrder;
+import com.ats.privacy.application.event.CandidateErasureRequestedEvent;
+import com.ats.shared.messaging.EventConsumer;
+import com.ats.shared.messaging.EventMessage;
+import com.ats.shared.web.InternalApiClient;
 import com.ats.user.application.contract.UserAccountContract;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
@@ -11,11 +16,20 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.ObjectMapper;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -42,6 +56,18 @@ class ApiIntegrationTest {
 
     @Autowired
     private UserAccountContract userAccounts;
+
+    @Autowired
+    private EventConsumer consumer;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private ObjectMapper json;
+
+    @MockitoBean
+    private InternalApiClient coreApi;
 
     private String adminToken() {
         return accessTokenIssuer.issue(ADMIN_ID, List.of("ADMIN")).token();
@@ -197,5 +223,30 @@ class ApiIntegrationTest {
 
         mvc.perform(asAdmin(delete("/api/v1/sso-configurations/" + id))).andExpect(status().isNoContent());
         mvc.perform(asAdmin(get("/api/v1/sso-configurations/" + id))).andExpect(status().isNotFound());
+    }
+
+    /** BRULE-28 in this service: only the account of the candidate goes, and core-service is told once. */
+    @Test
+    void aForgottenCandidateLosesTheAccountButStaffWithTheSameRequestDoNot() throws Exception {
+        long department = createDepartment("{\"name\":\"Erasure\"}");
+        createUser("staff.erasure@example.com", department);
+        jdbc.update("INSERT INTO users (full_name, email, role, auth_provider, status) VALUES"
+                + " ('An', 'forget.me@example.com', 'CANDIDATE', 'LOCAL', 'ACTIVE')");
+        for (String email : List.of("forget.me@example.com", "staff.erasure@example.com")) {
+            when(coreApi.find(any(), any(), any())).thenReturn(Optional.of(new ErasureOrder(20L, email, List.of(2L),
+                    List.of(5L))));
+            EventMessage event = new EventMessage(UUID.randomUUID().toString(), "CandidateErasureRequested", 1,
+                    Instant.now(), "test", "privacy-request-20",
+                    json.valueToTree(new CandidateErasureRequestedEvent(20L, List.of("IDENTITY"))));
+            consumer.consume(event);
+            consumer.consume(event);
+        }
+        assertEquals(0, count("users WHERE email = 'forget.me@example.com'"));
+        assertEquals(1, count("users WHERE email = 'staff.erasure@example.com'"));
+        assertEquals(2, count("outbox_events WHERE event_type = 'CandidateErasureConfirmed'"));
+    }
+
+    private int count(String table) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
     }
 }

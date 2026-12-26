@@ -108,7 +108,7 @@ public class Erasures {
         if (request.pendingServices().contains(ErasureService.CORE)) {
             deleteFiles(request.getId());
         }
-        askServices(request);
+        transaction.executeWithoutResult(status -> askServices(request));
     }
 
     private void askServices(PrivacyRequest request) {

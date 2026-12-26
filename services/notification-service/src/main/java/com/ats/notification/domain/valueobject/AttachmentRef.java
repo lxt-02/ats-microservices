@@ -5,13 +5,15 @@ import java.util.List;
 
 /**
  * A file attached to an email, stored as a reference so a retry can load it again: the CV of an application or an
- * Interview Notes template.
+ * Interview Notes template or the calendar entry of an interview.
  */
 public record AttachmentRef(Kind kind, Long id) {
 
     public enum Kind {
         CV,
-        INTERVIEW_TEMPLATE
+        INTERVIEW_TEMPLATE,
+        /** Calendar file (.ics) of an interview. */
+        CALENDAR
     }
 
     /** "CV:12;INTERVIEW_TEMPLATE:3". */

@@ -28,4 +28,16 @@ public interface UserMyBatisMapper {
     List<UserRecord> searchActive(@Param("keyword") String keyword, @Param("role") String role,
                                   @Param("status") String status, @Param("limit") int limit,
                                   @Param("offset") long offset);
+
+    List<Long> findCandidateIds(@Param("email") String email);
+
+    int unlinkRefreshTokens(@Param("ids") List<Long> ids);
+
+    int deleteRefreshTokens(@Param("ids") List<Long> ids);
+
+    int deleteAuthTokens(@Param("ids") List<Long> ids);
+
+    int deleteLockouts(@Param("ids") List<Long> ids);
+
+    int deleteUsers(@Param("ids") List<Long> ids);
 }

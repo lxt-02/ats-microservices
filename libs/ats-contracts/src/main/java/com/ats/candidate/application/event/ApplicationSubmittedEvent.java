@@ -1,16 +1,23 @@
 package com.ats.candidate.application.event;
 
+import com.ats.shared.messaging.IntegrationEvent;
+
 import java.time.Instant;
 
-/** A candidate applied to a job (Career Site or recruiter import). Triggers the auto-reply email (UC-01.3). */
+/**
+ * A candidate applied to a job. {@code imported}: by a recruiter's CV import; only those who applied themselves on the
+ * Career Site get the auto-reply (UC-01.3).
+ */
 public record ApplicationSubmittedEvent(
         Long applicationId,
-        String applicationCode,
         Long jobId,
-        String jobTitle,
         Long candidateId,
-        String candidateName,
-        String candidateEmail,
+        boolean imported,
         Instant appliedAt
-) {
+) implements IntegrationEvent {
+
+    @Override
+    public String recordKey() {
+        return "application-" + applicationId;
+    }
 }

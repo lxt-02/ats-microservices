@@ -104,8 +104,8 @@ public class SubmitJobApplicationUseCase {
 
         String code = JobApplication.code(application.getId(), application.getAppliedAt(), clock.zone());
         consents.record(candidate.getId(), command.talentPoolConsent(), ACTOR, now);
-        events.publishEvent(new ApplicationSubmittedEvent(application.getId(), code, job.id(), job.title(),
-                candidate.getId(), candidate.getFullName(), candidate.getEmail(), application.getAppliedAt()));
+        events.publishEvent(new ApplicationSubmittedEvent(application.getId(), job.id(), candidate.getId(), false,
+                application.getAppliedAt()));
         return new SubmittedApplicationResponse(application.getId(), code, job.id(), job.title(),
                 application.getStatus().name(), application.getAppliedAt());
     }

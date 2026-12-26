@@ -55,9 +55,8 @@ public class CvImportService {
                     candidate.getId(), cv.getId(), null, ApplicationSource.IMPORT, null, UtmTracking.none(), actor,
                     now));
             applicationId = application.getId();
-            events.publishEvent(new ApplicationSubmittedEvent(application.getId(),
-                    JobApplication.code(application.getId(), application.getAppliedAt(), clock.zone()), job.id(),
-                    job.title(), candidate.getId(), null, null, application.getAppliedAt()));
+            events.publishEvent(new ApplicationSubmittedEvent(application.getId(), job.id(), candidate.getId(), true,
+                    application.getAppliedAt()));
         }
         return new ImportCvsResponse.Result(cvFile.fileName(), true, candidate.getId(), cv.getId(), applicationId,
                 "CV uploaded and queued for parsing.");

@@ -57,7 +57,7 @@ public class PipelineSyncListener {
                     interviewRepository.save(interview);
                     slotRepository.releaseByInterview(interview.getId(), event.changedBy(), clock.now());
                     events.publishEvent(new InterviewCancelledEvent(interview.getId(), interview.getApplicationId(),
-                            interview.getRound().name(), reason, false));
+                            interview.getRound().name(), false));
                 }
             }
         }
