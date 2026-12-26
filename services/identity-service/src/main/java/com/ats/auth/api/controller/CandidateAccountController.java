@@ -12,6 +12,7 @@ import com.ats.shared.security.RequiresRole;
 import com.ats.shared.security.Roles;
 import com.ats.shared.web.ApiResponse;
 import com.ats.user.application.response.UserResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -41,9 +42,11 @@ public class CandidateAccountController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody PasswordLoginRequest request) {
+    public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody PasswordLoginRequest request,
+                                                            HttpServletRequest http) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(ApiResponse.success(HttpStatus.OK.value(), useCase.login(request.email(), request.password())));
+                .body(ApiResponse.success(HttpStatus.OK.value(), useCase.login(request.email(), request.password(),
+                        http.getRemoteAddr())));
     }
 
     @PostMapping("/password/forgot")

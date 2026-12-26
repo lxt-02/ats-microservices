@@ -1,5 +1,6 @@
 package com.ats.notification.application.service;
 
+import com.ats.auth.application.event.RepeatedLoginFailuresEvent;
 import com.ats.candidate.application.event.ApplicationStatusChangedEvent;
 import com.ats.candidate.application.event.ApplicationSubmittedEvent;
 import com.ats.candidate.application.event.CandidateTransferredEvent;
@@ -101,6 +102,7 @@ public class NotificationPlanner {
         on(PrivacyRequestFinishedEvent.class, event -> contents.privacyAnswer(event.requestId())
                 .map(email -> NotificationPlan.email(composer.privacyAnswer(email, ACTOR))));
         on(PrivacyRequestDelayedEvent.class, this::privacyDelayed);
+        on(RepeatedLoginFailuresEvent.class, this::loginFailures);
     }
 
     private interface Plan<E> {
@@ -263,6 +265,14 @@ public class NotificationPlanner {
                 "Erasure request is delayed", "Erasure request " + event.requestId() + " is not finished after 24"
                         + " hours. Not confirmed by: " + String.join(", ", event.pendingServices()) + ".",
                 "/admin/privacy", null));
+    }
+
+    /** NFR-SEC-03. */
+    private Optional<NotificationPlan> loginFailures(RepeatedLoginFailuresEvent event) {
+        return Optional.of(notice(users.findActiveByRole(Roles.ADMIN), "LOGIN_FAILURES", "Many failed logins",
+                event.failures() + " logins from the address " + event.ipAddress() + " failed within "
+                        + event.minutes() + " minutes. Somebody may be guessing passwords.", "/admin/audit-log",
+                null));
     }
 
     private NotificationPlan notice(List<UserResponse> recipients, String type, String title, String message,

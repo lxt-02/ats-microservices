@@ -4,6 +4,7 @@ import com.ats.auth.application.port.out.PasswordHasher;
 import com.ats.auth.application.response.LoginResponse;
 import com.ats.auth.application.service.AccountTokenService;
 import com.ats.auth.application.service.AuthSessionService;
+import com.ats.auth.application.service.LoginFailureWatch;
 import com.ats.auth.domain.aggregate.LoginLockout;
 import com.ats.auth.domain.enums.AuthTokenPurpose;
 import com.ats.auth.domain.exception.AccountRuleViolation;
@@ -46,6 +47,7 @@ public class CandidateAccountUseCase {
     private final AccountTokenService accountTokens;
     private final LoginLockoutRepository lockouts;
     private final RefreshTokenRepository refreshTokens;
+    private final LoginFailureWatch failureWatch;
     private final Clock clock;
     /** Compared against when the email is unknown, so both paths take about as long. */
     private final String dummyHash;
@@ -53,13 +55,14 @@ public class CandidateAccountUseCase {
     public CandidateAccountUseCase(UserAccountContract users, PasswordHasher passwordHasher,
                                    AuthSessionService sessions, AccountTokenService accountTokens,
                                    LoginLockoutRepository lockouts, RefreshTokenRepository refreshTokens,
-                                   Clock clock) {
+                                   LoginFailureWatch failureWatch, Clock clock) {
         this.users = users;
         this.passwordHasher = passwordHasher;
         this.sessions = sessions;
         this.accountTokens = accountTokens;
         this.lockouts = lockouts;
         this.refreshTokens = refreshTokens;
+        this.failureWatch = failureWatch;
         this.clock = clock;
         this.dummyHash = passwordHasher.hash("Dummy-password-1");
     }
@@ -86,7 +89,16 @@ public class CandidateAccountUseCase {
 
     /** UC-01.9; noRollbackFor so failed attempts are counted even though the login fails. */
     @Transactional(noRollbackFor = AuthenticationFailedException.class)
-    public LoginResponse login(String email, String password) {
+    public LoginResponse login(String email, String password, String ipAddress) {
+        try {
+            return login(email, password);
+        } catch (AuthenticationFailedException ex) {
+            failureWatch.failed(ipAddress);
+            throw ex;
+        }
+    }
+
+    private LoginResponse login(String email, String password) {
         Optional<LocalCredentials> credentials = email == null ? Optional.empty()
                 : users.findLocalCredentials(normalize(email));
         if (credentials.isEmpty() || password == null) {

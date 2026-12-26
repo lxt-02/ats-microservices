@@ -3,6 +3,7 @@ package com.ats;
 import com.ats.auth.application.port.out.AccessTokenIssuer;
 import com.ats.auth.application.response.AuthTokenResponse;
 import com.ats.auth.application.service.AuthSessionService;
+import com.ats.auth.support.FakeIdentityProvider;
 import com.ats.privacy.application.contract.ErasureOrder;
 import com.ats.privacy.application.event.CandidateErasureRequestedEvent;
 import com.ats.shared.messaging.EventConsumer;
@@ -208,13 +209,15 @@ class ApiIntegrationTest {
 
     @Test
     void ssoConfigurationLifecycle() throws Exception {
+        FakeIdentityProvider provider = new FakeIdentityProvider();
         String json = mvc.perform(asAdmin(post("/api/v1/sso-configurations")).content("""
-                        {"providerType": "GOOGLE", "clientId": "client", "issuerUri": "https://accounts.google.com",
+                        {"providerType": "GOOGLE", "clientId": "client", "issuerUri": "%s",
                          "scopes": ["openid", "email"]}
-                        """))
+                        """.formatted(provider.issuer())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.active").value(true))
                 .andReturn().getResponse().getContentAsString();
+        provider.close();
         long id = ((Number) JsonPath.read(json, "$.data.id")).longValue();
 
         mvc.perform(asAdmin(get("/api/v1/sso-configurations/active/google")))
