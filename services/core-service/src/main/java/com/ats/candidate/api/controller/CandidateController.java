@@ -3,6 +3,8 @@ package com.ats.candidate.api.controller;
 import com.ats.candidate.api.request.ImportCvsRequest;
 import com.ats.candidate.api.request.SearchCandidateRequest;
 import com.ats.candidate.api.request.UpdateCandidateProfileRequest;
+import com.ats.candidate.application.service.CvLinks;
+import com.ats.candidate.application.response.CvLinkResponse;
 import com.ats.candidate.application.response.CandidateListItemResponse;
 import com.ats.candidate.application.response.CandidateProfileResponse;
 import com.ats.candidate.application.response.CvDownload;
@@ -105,14 +107,16 @@ public class CandidateController {
     @RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
     public ResponseEntity<byte[]> download(@PathVariable Long id, @PathVariable Long cvId, CurrentUser user) {
         CvDownload file = downloadCvUseCase.execute(id, cvId, user);
-        MediaType type = "PDF".equals(file.fileType()) ? MediaType.APPLICATION_PDF
-                : MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-        return ResponseEntity.ok()
-                .contentType(type)
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                        .filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
-                .header("X-Content-Type-Options", "nosniff")
-                .body(file.content());
+        return CvFileResponses.attachment(file);
+    }
+
+    /** NFR-SEC-08: an address that works for 15 minutes without signing in. */
+    @PostMapping("/{id}/cvs/{cvId}/link")
+    @RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+    public ApiResponse<CvLinkResponse> link(@PathVariable Long id, @PathVariable Long cvId, CurrentUser user) {
+        CvLinks.Link link = downloadCvUseCase.createLink(id, cvId, user);
+        return ApiResponse.success(HttpStatus.OK.value(),
+                new CvLinkResponse(CvLinkController.PATH + link.token(), link.expiresAt()));
     }
 
     @PostMapping("/{id}/cvs/{cvId}/parse")

@@ -111,6 +111,7 @@ Phân quyền 2 lớp:
 
 | Method | Path | Ai dùng |
 |---|---|---|
+| POST | `/api/v1/candidates/{id}/cvs/{cvId}/link` (link xem CV 15 phút, mở `/api/v1/public/cv-files/{token}`) | Recruiter, HM, Admin |
 | POST | `/api/v1/public/job-alerts` `{email, keyword, departmentId, location}` ("Get Notified When Jobs Open") | Công khai |
 | GET/POST/DELETE | `/api/v1/public/job-alerts/{token}`, `/{token}/confirm` | Công khai (link trong email) |
 | GET/POST/PUT/DELETE | `/api/v1/recruitment-costs?from=&to=`, `/{id}` `{date, amount, source, jobId, description}` | Admin; recruiter với job của mình |
@@ -315,6 +316,16 @@ DRAFT → PENDING_APPROVAL → APPROVED → SENT → ACCEPTED / DECLINED / EXPIR
   Thời hạn không bắt đầu trước lúc chạy migration V014, nên ứng viên cũ không bị xoá ngay đêm đầu.
 - notification-service và identity-service nhận event `CandidateErasureRequested`, xoá phần của mình rồi báo lại bằng
   `CandidateErasureConfirmed`; đủ cả hai thì yêu cầu mới xong và ứng viên nhận email cuối.
+
+### File tải lên (NFR-SEC-07, NFR-SEC-08, NFR-SAFE-02)
+
+- CV và file phỏng vấn được mã hoá AES-256-GCM bằng `ATS_FILE_KEY` trước khi ghi ra đĩa. Mất khoá là không đọc lại được, nên phải
+  cất một bản. File cũ chưa mã hoá vẫn đọc bình thường.
+- Quét virus bằng ClamAV: `ATS_CLAMAV_HOST=clamav` trong `.env` rồi `docker compose --profile antivirus up -d` (tốn khoảng 1,5 GB
+  RAM). Có virus thì 400 `FILE_R1`; đã bật mà ClamAV không trả lời thì từ chối file (503).
+- File không gắn với bản ghi nào quá 12 giờ được dọn mỗi 6 giờ.
+- Email, số điện thoại và nội dung CV trong database chưa mã hoá theo cột, vì hệ thống phải tìm kiếm và chống trùng theo chúng. Khi
+  triển khai thật, đặt PostgreSQL trên ổ đĩa được mã hoá.
 
 ### Nhật ký thay đổi (SRS entity 18, UC-04.7, NFR-SEC-05)
 

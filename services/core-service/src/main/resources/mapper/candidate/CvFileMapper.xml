@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ats.candidate.infrastructure.persistence.mapper.CvFileMapper">
+
+    <!-- Deleted CVs count too: their files belong to them until the candidate is erased -->
+    <select id="isFileUsed" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM cvs WHERE file_path = #{key})
+    </select>
+</mapper>

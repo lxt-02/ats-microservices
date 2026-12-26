@@ -2,6 +2,7 @@
 #   docker compose up -d --build
 # With Prometheus (9090) and Grafana (3001):
 #   docker compose --profile monitoring up -d --build
+# Other profiles: antivirus (scans uploads).
 #
 # 3 services, one PostgreSQL with a database per service, a single-node Kafka for events, and in front of them the
 # gateway. Addresses:
@@ -82,6 +83,8 @@ services:
       ATS_DATASOURCE_URL: jdbc:postgresql://db:5432/ats_core
       ATS_CV_DIRECTORY: /app/data/cvs
       ATS_INTERVIEW_DIRECTORY: /app/data/interviews
+      ATS_FILE_KEY: ${ATS_FILE_KEY:-dev-only-change-this-ats-file-key-32-chars-min}
+      ATS_CLAMAV_HOST: ${ATS_CLAMAV_HOST:-}
     volumes:
       - core-data:/app/data
 
@@ -171,6 +174,17 @@ services:
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
       MP_MAX_MESSAGES: 1000
 
+  # Scans uploads for viruses. Set ATS_CLAMAV_HOST=clamav in .env. Needs about 1.5 GB of memory and some minutes for its
+  # first download of signatures; until then uploads are refused.
+  clamav:
+    profiles: ["antivirus"]
+    image: clamav/clamav:1.4
+    container_name: ats-clamav
+    restart: unless-stopped
+    mem_limit: 2g
+    volumes:
+      - clamav-data:/var/lib/clamav
+
   db:
     image: postgres:17-alpine
     container_name: ats-db
@@ -224,4 +238,5 @@ volumes:
   db-data:
   core-data:
   kafka-data:
+  clamav-data:
   grafana-data:

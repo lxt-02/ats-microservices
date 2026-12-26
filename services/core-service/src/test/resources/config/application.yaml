@@ -21,6 +21,8 @@ ats:
     follow-up-cron: "-"
   matching:
     score-cron: "-"
+  files:
+    cleanup-cron: "-"
   job-alerts:
     cron: "-"
   sla:
