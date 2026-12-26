@@ -35,6 +35,8 @@ public enum EmailType {
     INTERVIEW_REMINDER(false, "recipientName", "roundName", "startsIn", "interviewDate", "interviewTime", "duration",
             "location"),
     JOB_INVITATION(false, "jobUrl"),
+    JOB_ALERT_CONFIRMATION(true, "criteria", "confirmUrl"),
+    JOB_ALERT(true, "criteria", "jobList", "manageUrl"),
     PRIVACY_LINK(true, "dataUrl", "expiresAt"),
     PRIVACY_ANSWER(false, "message"),
     /** Every notice to staff that also appears in the portal. */

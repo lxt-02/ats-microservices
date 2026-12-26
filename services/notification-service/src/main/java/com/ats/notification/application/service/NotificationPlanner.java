@@ -13,6 +13,8 @@ import com.ats.interview.application.event.InterviewScheduledEvent;
 import com.ats.interview.application.event.InterviewSlotsUnsuitableEvent;
 import com.ats.job.application.contract.JobDirectory;
 import com.ats.job.application.contract.JobInfo;
+import com.ats.job.application.event.JobAlertDueEvent;
+import com.ats.job.application.event.JobAlertRequestedEvent;
 import com.ats.matching.application.event.JobInvitationSentEvent;
 import com.ats.notification.application.port.out.EmailContents;
 import com.ats.notification.domain.valueobject.UserNotification;
@@ -97,6 +99,10 @@ public class NotificationPlanner {
         on(SlaAlertRaisedEvent.class, this::slaAlert);
         on(JobInvitationSentEvent.class, event -> contents.jobInvitation(event.invitationId())
                 .map(email -> NotificationPlan.email(composer.jobInvitation(email, ACTOR))));
+        on(JobAlertRequestedEvent.class, event -> contents.jobAlert(event.alertId(), List.of())
+                .map(email -> NotificationPlan.email(composer.jobAlertConfirmation(email, ACTOR))));
+        on(JobAlertDueEvent.class, event -> contents.jobAlert(event.alertId(), event.jobIds())
+                .map(email -> NotificationPlan.email(composer.jobAlert(email, ACTOR))));
         on(PrivacyLinkRequestedEvent.class, event -> contents.privacyLink(event.linkId())
                 .map(email -> NotificationPlan.email(composer.privacyLink(email, ACTOR))));
         on(PrivacyRequestFinishedEvent.class, event -> contents.privacyAnswer(event.requestId())

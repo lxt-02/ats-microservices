@@ -4,6 +4,7 @@ import com.ats.candidate.application.contract.ApplicationDirectory;
 import com.ats.candidate.application.contract.ApplicationInfo;
 import com.ats.interview.application.contract.BookingEmail;
 import com.ats.interview.application.contract.InterviewInfo;
+import com.ats.job.application.contract.JobAlertEmail;
 import com.ats.job.application.contract.JobDirectory;
 import com.ats.job.application.contract.JobInfo;
 import com.ats.matching.application.contract.JobInvitationEmail;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /** Builds the template variables of each email from the Candidate, Job, Organization and Interview modules. */
 @Component
@@ -246,6 +248,23 @@ public class EmailComposer {
         vars.put("jobUrl", settings.getCareerSiteUrl() + "/careers/" + invitation.jobId());
         return new EmailRequest(EmailType.JOB_INVITATION, invitation.recipientEmail(), vars, null, null, List.of(),
                 actor);
+    }
+
+    public EmailRequest jobAlertConfirmation(JobAlertEmail alert, String actor) {
+        return new EmailRequest(EmailType.JOB_ALERT_CONFIRMATION, alert.recipientEmail(), Map.of(
+                "criteria", alert.criteria(), "confirmUrl", alertUrl(alert)), null, null, List.of(), actor);
+    }
+
+    public EmailRequest jobAlert(JobAlertEmail alert, String actor) {
+        String jobList = alert.jobs().stream().map(job -> job.title()
+                + (job.location() == null ? "" : " (" + job.location() + ")") + "\n" + settings.getCareerSiteUrl()
+                + "/careers/" + job.id()).collect(Collectors.joining("\n\n"));
+        return new EmailRequest(EmailType.JOB_ALERT, alert.recipientEmail(), Map.of("criteria", alert.criteria(),
+                "jobList", jobList, "manageUrl", alertUrl(alert)), null, null, List.of(), actor);
+    }
+
+    private String alertUrl(JobAlertEmail alert) {
+        return settings.getCareerSiteUrl() + "/job-alerts/" + alert.linkToken();
     }
 
     public EmailRequest privacyLink(PrivacyLinkEmail link, String actor) {

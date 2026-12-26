@@ -1,6 +1,7 @@
 package com.ats.privacy.application.service;
 
 import com.ats.candidate.application.contract.CandidateLifecycle;
+import com.ats.job.application.contract.JobAlerts;
 import com.ats.privacy.application.contract.PersonalDataHolder;
 import com.ats.privacy.application.contract.PersonalDataHolder.Subject;
 import com.ats.privacy.application.event.CandidateErasureRequestedEvent;
@@ -38,17 +39,19 @@ public class Erasures {
     private final PrivacySettingsRepository settingsRepository;
     private final CandidateLifecycle candidates;
     private final List<PersonalDataHolder> holders;
+    private final JobAlerts jobAlerts;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     public Erasures(PrivacyRequestRepository requestRepository, PrivacySettingsRepository settingsRepository,
-                    CandidateLifecycle candidates, List<PersonalDataHolder> holders,
+                    CandidateLifecycle candidates, List<PersonalDataHolder> holders, JobAlerts jobAlerts,
                     ApplicationEventPublisher events, PlatformTransactionManager transactions, Clock clock) {
         this.requestRepository = requestRepository;
         this.settingsRepository = settingsRepository;
         this.candidates = candidates;
         this.holders = holders;
+        this.jobAlerts = jobAlerts;
         this.events = events;
         this.transaction = new TransactionTemplate(transactions);
         this.clock = clock;
@@ -67,6 +70,9 @@ public class Erasures {
         for (Long candidateId : candidateIds) {
             Subject subject = subject(candidateId);
             holders.forEach(holder -> holder.erase(subject, now));
+        }
+        if (email != null) {
+            jobAlerts.forget(email);
         }
         askServices(request);
         return request;

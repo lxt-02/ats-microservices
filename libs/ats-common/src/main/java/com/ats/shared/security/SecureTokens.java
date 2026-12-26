@@ -1,6 +1,9 @@
 package com.ats.shared.security;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
@@ -30,6 +33,17 @@ public final class SecureTokens {
     /** PKCE S256 code challenge (RFC 7636). */
     public static String pkceChallenge(String codeVerifier) {
         return BASE64_URL.encodeToString(sha256(codeVerifier));
+    }
+
+    /** Token that only this system can compute for {@code value}. */
+    public static String hmacSha256(String secret, String value) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return BASE64_URL.encodeToString(mac.doFinal(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException("HmacSHA256 is not available", ex);
+        }
     }
 
     public static boolean constantTimeEquals(String a, String b) {
