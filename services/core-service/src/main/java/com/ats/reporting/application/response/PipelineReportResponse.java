@@ -6,7 +6,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
-/** UC-03.5 / non-UI function 17. Rates are percentages with one decimal (null when nothing to divide by). */
+/**
+ * UC-03.5 / non-UI function 17. Rates are percentages with one decimal (null when nothing to divide by).
+ * {@code totalCost} in VND: the recruitment costs in the dates of the filter; {@code costPerHire} null without a hire.
+ */
 public record PipelineReportResponse(
         Filter filter,
         long totalApplications,
@@ -14,6 +17,8 @@ public record PipelineReportResponse(
         List<Conversion> conversions,
         Map<String, Long> outcomes,
         Double averageDaysToHire,
+        BigDecimal totalCost,
+        BigDecimal costPerHire,
         List<TeamAssignment> teamAssignments,
         Instant generatedAt
 ) {

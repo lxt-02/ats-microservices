@@ -34,6 +34,7 @@ ats:
       privacy_settings_changes: PRIVACY_SETTINGS
       sla_settings_changes: SLA_SETTINGS
       privacy_requests: PRIVACY_REQUEST
+      recruitment_costs: RECRUITMENT_COST
     personal: [candidates, cvs, applications, evaluation_notes, interviews, offers, offer_approvals,
                privacy_requests]
   identity:

@@ -8,5 +8,7 @@ public interface ReportExporter {
 
     byte[] xlsx(PipelineReportResponse pipeline, SourceReportResponse sources);
 
+    byte[] pdf(PipelineReportResponse pipeline, SourceReportResponse sources);
+
     byte[] csv(PipelineReportResponse pipeline, SourceReportResponse sources);
 }

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ats.reporting.infrastructure.persistence.RecruitmentCostMapper">
+
+    <sql id="columns">
+        id, cost_date, amount, source, job_id, description, created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO recruitment_costs (cost_date, amount, source, job_id, description, created_at, updated_at,
+                                       created_by, updated_by)
+        VALUES (#{costDate}, #{amount}, #{source}, #{jobId}, #{description}, #{createdAt}, #{updatedAt},
+                #{createdBy}, #{updatedBy})
+    </insert>
+
+    <update id="update">
+        UPDATE recruitment_costs
+           SET cost_date   = #{costDate},
+               amount      = #{amount},
+               source      = #{source},
+               job_id      = #{jobId},
+               description = #{description},
+               updated_at  = #{updatedAt},
+               updated_by  = #{updatedBy}
+         WHERE id = #{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM recruitment_costs WHERE id = #{id}
+    </delete>
+
+    <select id="findById" resultType="com.ats.reporting.infrastructure.persistence.RecruitmentCostRecord">
+        SELECT <include refid="columns"/> FROM recruitment_costs WHERE id = #{id}
+    </select>
+
+    <select id="find" resultType="com.ats.reporting.infrastructure.persistence.RecruitmentCostRecord">
+        SELECT <include refid="columns"/>
+          FROM recruitment_costs
+        <where>
+            <if test="f.jobIds != null">
+                AND job_id IN <foreach collection="f.jobIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </if>
+            <if test="f.jobId != null">AND job_id = #{f.jobId}</if>
+            <if test="f.from != null">AND cost_date &gt;= #{f.from}</if>
+            <if test="f.to != null">AND cost_date &lt;= #{f.to}</if>
+        </where>
+         ORDER BY cost_date DESC, id DESC
+    </select>
+</mapper>
