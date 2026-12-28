@@ -25,5 +25,5 @@ public interface UserRepository {
     List<User> findActiveByRole(UserRole role);
 
     /** Deletes the candidate accounts with this address for good, also soft-deleted ones, with everything of them. */
-    void eraseCandidates(Email email);
+    List<Long> eraseCandidates(Email email);
 }

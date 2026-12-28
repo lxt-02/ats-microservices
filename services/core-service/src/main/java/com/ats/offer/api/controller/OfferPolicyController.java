@@ -4,8 +4,8 @@ import com.ats.offer.api.request.OfferPolicyRequest;
 import com.ats.offer.application.usecase.ManageOfferPolicyUseCase;
 import com.ats.offer.domain.aggregate.OfferPolicy;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.BaseController;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** UC-04.7 Configure Offer Approval Policy. */
 @RestController
 @RequestMapping("/api/v1/offer-policy")
-@RequiresRole(Roles.ADMIN)
+@RequiresPermission(Permissions.OFFER_POLICY_MANAGE)
 public class OfferPolicyController extends BaseController {
 
     private final ManageOfferPolicyUseCase useCase;

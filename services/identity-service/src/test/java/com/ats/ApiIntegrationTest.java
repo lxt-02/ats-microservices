@@ -11,6 +11,7 @@ import com.ats.shared.messaging.EventMessage;
 import com.ats.shared.web.InternalApiClient;
 import com.ats.user.application.contract.UserAccountContract;
 import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -69,6 +70,13 @@ class ApiIntegrationTest {
 
     @MockitoBean
     private InternalApiClient coreApi;
+
+    @BeforeEach
+    void setUp() {
+        jdbc.update("INSERT INTO users (id, full_name, email, role, auth_provider, status) OVERRIDING SYSTEM VALUE"
+                + " SELECT 999, 'Test Admin', 'test.admin@example.com', 'ADMIN', 'LOCAL', 'ACTIVE'"
+                + " WHERE NOT EXISTS (SELECT 1 FROM users WHERE id = 999)");
+    }
 
     private String adminToken() {
         return accessTokenIssuer.issue(ADMIN_ID, List.of("ADMIN")).token();

@@ -5,8 +5,8 @@ import com.ats.audit.application.response.AuditLogResponse;
 import com.ats.audit.application.service.AuditLog;
 import com.ats.shared.audit.AuditEntry.Action;
 import com.ats.shared.infrastructure.time.ClockConfiguration;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.BaseController;
 import com.ats.shared.web.PageResponse;
@@ -21,7 +21,7 @@ import java.time.LocalDate;
 /** {@code from} and {@code to} are days in GMT+7, both included. */
 @RestController
 @RequestMapping("/api/v1/audit-logs")
-@RequiresRole(Roles.ADMIN)
+@RequiresPermission(Permissions.AUDIT_LOG_VIEW)
 public class AuditLogController extends BaseController {
 
     private static final int MAX_SIZE = 50;

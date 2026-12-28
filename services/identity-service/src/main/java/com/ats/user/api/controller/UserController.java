@@ -1,8 +1,8 @@
 package com.ats.user.api.controller;
 
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.PageResponse;
 import com.ats.shared.web.ApiResponse;
 import com.ats.user.api.request.ChangeUserRoleRequest;
@@ -37,7 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/users")
-@RequiresRole(Roles.ADMIN)
+@RequiresPermission(Permissions.USER_MANAGE)
 public class UserController {
 
     private static final int OK = HttpStatus.OK.value();
@@ -86,13 +86,13 @@ public class UserController {
 
     /** Also used by recruiters to pick a Hiring Manager: {@code ?role=HIRING_MANAGER&status=ACTIVE}. */
     @GetMapping
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+    @RequiresPermission(Permissions.USER_LIST)
     public ApiResponse<PageResponse<UserResponse>> list(@Valid ListUserRequest request) {
         return ApiResponse.success(OK, listUsersUseCase.execute(request.toQuery()));
     }
 
     @GetMapping("/{id}")
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+    @RequiresPermission(Permissions.USER_VIEW)
     public ApiResponse<UserResponse> getById(@PathVariable Long id) {
         return ApiResponse.success(OK, getUserByIdUseCase.execute(id));
     }

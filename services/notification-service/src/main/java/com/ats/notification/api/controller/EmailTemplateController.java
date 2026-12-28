@@ -7,8 +7,8 @@ import com.ats.notification.application.response.EmailTemplateResponse;
 import com.ats.notification.application.usecase.ManageEmailTemplatesUseCase;
 import com.ats.notification.domain.enums.EmailType;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -25,7 +25,7 @@ import java.util.List;
 /** UC-04.4: admins edit templates; recruiters read and preview them before a batch send (UC-02.14 step 3). */
 @RestController
 @RequestMapping("/api/v1/email-templates")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+@RequiresPermission(Permissions.EMAIL_TEMPLATE_VIEW)
 public class EmailTemplateController {
 
     private static final int OK = HttpStatus.OK.value();
@@ -47,7 +47,7 @@ public class EmailTemplateController {
     }
 
     @PutMapping("/{type}")
-    @RequiresRole(Roles.ADMIN)
+    @RequiresPermission(Permissions.EMAIL_TEMPLATE_MANAGE)
     public ApiResponse<EmailTemplateResponse> update(@PathVariable EmailType type,
                                                      @Valid @RequestBody UpdateEmailTemplateRequest request,
                                                      CurrentUser user) {

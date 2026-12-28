@@ -1,5 +1,6 @@
 package com.ats.support;
 
+import com.ats.shared.security.access.AccessGrantsCache;
 import com.ats.shared.security.jwt.JwtVerifier;
 import com.sun.net.httpserver.HttpServer;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -7,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -17,6 +19,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -26,12 +30,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -47,7 +53,12 @@ public abstract class CoreApiTest {
     protected static final long MANAGER = 12;
     private static final String INTERNAL_TOKEN = "test-internal-token";
     private static final AtomicInteger SEQUENCE = new AtomicInteger();
+    private static final Map<Long, String> ROLES = new ConcurrentHashMap<>();
     private static final HttpServer IDENTITY = startIdentityStub();
+
+    /** Without Redis: the grants are read from the stub on every request. */
+    @MockitoBean
+    private AccessGrantsCache grantsCache;
 
     @Autowired
     private JwtVerifier jwt;
@@ -79,7 +90,9 @@ public abstract class CoreApiTest {
         }
     }
 
+    /** Also gives the user this role in the stub of identity-service. */
     protected String token(long userId, String role) {
+        ROLES.put(userId, role);
         String claims = "{\"iss\":\"ats-auth-service\",\"sub\":\"%d\",\"roles\":[\"%s\"],\"typ\":\"access\",\"exp\":%d}"
                 .formatted(userId, role, Instant.now().plusSeconds(600).getEpochSecond());
         String input = encode("{\"alg\":\"HS256\",\"typ\":\"JWT\"}") + "." + encode(claims);
@@ -102,6 +115,8 @@ public abstract class CoreApiTest {
                     body = "{\"id\":12,\"fullName\":\"Test Manager\",\"email\":\"manager@example.com\","
                             + "\"role\":\"HIRING_MANAGER\","
                             + "\"status\":\"ACTIVE\",\"emailVerified\":true}";
+                } else if (path.endsWith("/grants")) {
+                    body = grants(ROLES.get(Long.valueOf(path.split("/")[3])));
                 }
                 int status = !INTERNAL_TOKEN.equals(exchange.getRequestHeaders().getFirst("X-Internal-Token")) ? 401
                         : body == null ? 404 : 200;
@@ -116,6 +131,18 @@ public abstract class CoreApiTest {
         } catch (IOException ex) {
             throw new IllegalStateException(ex);
         }
+    }
+
+    /** The permissions the role has after the migration of identity-service. */
+    private static String grants(String role) throws IOException {
+        if (role == null) {
+            return null;
+        }
+        String migration = Files.readString(Path.of(
+                "../identity-service/src/main/resources/db/migration/V017__create_permission_tables.sql"));
+        String permissions = Pattern.compile("\\('" + role + "', '(\\w+)'\\)").matcher(migration).results()
+                .map(match -> "\"" + match.group(1) + "\"").collect(Collectors.joining(","));
+        return "{\"roles\":[\"" + role + "\"],\"permissions\":[" + permissions + "]}";
     }
 
     protected String recruiter() {

@@ -4,8 +4,8 @@ import com.ats.notification.api.request.SearchEmailLogRequest;
 import com.ats.notification.application.response.EmailLogResponse;
 import com.ats.notification.application.usecase.EmailLogUseCase;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.PageResponse;
 import jakarta.validation.Valid;
@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** BRULE-07 email audit log. */
 @RestController
 @RequestMapping("/api/v1/email-logs")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+@RequiresPermission(Permissions.EMAIL_LOG_VIEW)
 public class EmailLogController {
 
     private static final int OK = HttpStatus.OK.value();
@@ -37,13 +37,13 @@ public class EmailLogController {
     }
 
     @GetMapping("/{id}")
-    @RequiresRole(Roles.ADMIN)
+    @RequiresPermission(Permissions.EMAIL_LOG_MANAGE)
     public ApiResponse<EmailLogResponse> get(@PathVariable Long id) {
         return ApiResponse.success(OK, useCase.get(id));
     }
 
     @PostMapping("/{id}/retry")
-    @RequiresRole(Roles.ADMIN)
+    @RequiresPermission(Permissions.EMAIL_LOG_MANAGE)
     public ApiResponse<EmailLogResponse> retry(@PathVariable Long id) {
         return ApiResponse.success(OK, "Email queued again.", useCase.retry(id));
     }

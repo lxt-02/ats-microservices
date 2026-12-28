@@ -24,8 +24,8 @@ import com.ats.job.application.usecase.SubmitJobUseCase;
 import com.ats.job.application.usecase.UnpublishJobUseCase;
 import com.ats.job.application.usecase.UpdateJobUseCase;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.PageResponse;
 import jakarta.validation.Valid;
@@ -43,7 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** Job Management (internal portal). Data scope per user is applied in the use cases. */
 @RestController
 @RequestMapping("/api/v1/jobs")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+@RequiresPermission(Permissions.JOB_MANAGE)
 public class JobController {
 
     private static final int OK = HttpStatus.OK.value();
@@ -96,19 +96,19 @@ public class JobController {
     }
 
     @GetMapping
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+    @RequiresPermission(Permissions.JOB_VIEW)
     public ApiResponse<PageResponse<JobListItemResponse>> list(@Valid ListJobRequest request, CurrentUser user) {
         return ApiResponse.success(OK, listJobsUseCase.execute(request.toQuery(), user));
     }
 
     @GetMapping("/stats")
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+    @RequiresPermission(Permissions.JOB_VIEW)
     public ApiResponse<JobStatsResponse> stats(CurrentUser user) {
         return ApiResponse.success(OK, getJobStatsUseCase.execute(user));
     }
 
     @GetMapping("/{id}")
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+    @RequiresPermission(Permissions.JOB_VIEW)
     public ApiResponse<JobResponse> get(@PathVariable Long id, CurrentUser user) {
         return ApiResponse.success(OK, getJobUseCase.execute(id, user));
     }
@@ -130,13 +130,13 @@ public class JobController {
     }
 
     @PostMapping("/{id}/approve")
-    @RequiresRole(Roles.HIRING_MANAGER)
+    @RequiresPermission(Permissions.JOB_APPROVE)
     public ApiResponse<JobResponse> approve(@PathVariable Long id, CurrentUser user) {
         return ApiResponse.success(OK, approveJobUseCase.execute(id, user));
     }
 
     @PostMapping("/{id}/reject")
-    @RequiresRole(Roles.HIRING_MANAGER)
+    @RequiresPermission(Permissions.JOB_APPROVE)
     public ApiResponse<JobResponse> reject(@PathVariable Long id, @Valid @RequestBody RejectJobRequest request,
                                            CurrentUser user) {
         return ApiResponse.success(OK, rejectJobUseCase.execute(id, request.reason(), user));

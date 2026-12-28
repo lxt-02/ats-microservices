@@ -6,6 +6,7 @@ import com.ats.privacy.application.event.CandidateErasureRequestedEvent;
 import com.ats.shared.exception.ConflictException;
 import com.ats.shared.messaging.EventHandler;
 import com.ats.shared.messaging.EventMessage;
+import com.ats.shared.security.access.AccessGrantsCache;
 import com.ats.shared.web.InternalApiClient;
 import com.ats.user.domain.repository.UserRepository;
 import com.ats.user.domain.valueobject.Email;
@@ -29,13 +30,16 @@ public class CandidateErasureHandler implements EventHandler {
     private final UserRepository userRepository;
     private final ApplicationEventPublisher events;
     private final ObjectMapper json;
+    private final AccessGrantsCache grants;
 
     public CandidateErasureHandler(InternalApiClient coreApi, UserRepository userRepository,
-                                   ApplicationEventPublisher events, ObjectMapper json) {
+                                   ApplicationEventPublisher events, ObjectMapper json,
+                                   AccessGrantsCache grants) {
         this.coreApi = coreApi;
         this.userRepository = userRepository;
         this.events = events;
         this.json = json;
+        this.grants = grants;
     }
 
     @Override
@@ -51,7 +55,7 @@ public class CandidateErasureHandler implements EventHandler {
                 : Optional.empty();
         return () -> order.ifPresent(found -> {
             if (found.email() != null) {
-                userRepository.eraseCandidates(Email.of(found.email()));
+                userRepository.eraseCandidates(Email.of(found.email())).forEach(grants::evict);
             }
             events.publishEvent(new CandidateErasureConfirmedEvent(request.requestId(), SERVICE));
         });

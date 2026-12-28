@@ -11,6 +11,8 @@ import java.util.List;
 @ConfigurationProperties(prefix = "ats.security")
 public class AuthSecurityProperties {
 
+    private static final String API_PREFIX = "/api/";
+
     private List<String> publicPaths = new ArrayList<>(List.of(
             "/api/v1/auth/google/",
             "/api/v1/auth/refresh",
@@ -22,6 +24,11 @@ public class AuthSecurityProperties {
             "/api/v1/auth/email/verify",
             "/api/v1/public/"
     ));
+
+    /** Whether a path, or the path pattern of an endpoint, is only for signed-in users. */
+    public boolean needsToken(String path) {
+        return path.startsWith(API_PREFIX) && publicPaths.stream().noneMatch(path::startsWith);
+    }
 
     public List<String> getPublicPaths() {
         return publicPaths;

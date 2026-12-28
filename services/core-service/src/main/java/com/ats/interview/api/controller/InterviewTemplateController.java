@@ -4,8 +4,8 @@ import com.ats.interview.api.request.UpdateInterviewTemplateRequest;
 import com.ats.interview.application.response.InterviewTemplateResponse;
 import com.ats.interview.application.usecase.ManageInterviewTemplatesUseCase;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -28,7 +28,7 @@ import java.util.List;
 /** UC-04.6 Interview Notes templates: managed by admins, used (listed, downloaded) by recruiters. */
 @RestController
 @RequestMapping("/api/v1/interview-templates")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+@RequiresPermission(Permissions.INTERVIEW_TEMPLATE_VIEW)
 public class InterviewTemplateController {
 
     private static final int OK = HttpStatus.OK.value();
@@ -47,7 +47,7 @@ public class InterviewTemplateController {
     /** Form fields {@code file} (.xlsx) and optional {@code name}. */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @RequiresRole(Roles.ADMIN)
+    @RequiresPermission(Permissions.INTERVIEW_TEMPLATE_MANAGE)
     public ApiResponse<InterviewTemplateResponse> upload(@RequestPart("file") MultipartFile file,
                                                          @RequestParam(required = false) String name,
                                                          CurrentUser user) {
@@ -56,7 +56,7 @@ public class InterviewTemplateController {
     }
 
     @PutMapping("/{id}")
-    @RequiresRole(Roles.ADMIN)
+    @RequiresPermission(Permissions.INTERVIEW_TEMPLATE_MANAGE)
     public ApiResponse<InterviewTemplateResponse> update(@PathVariable Long id,
                                                          @Valid @RequestBody UpdateInterviewTemplateRequest request,
                                                          CurrentUser user) {

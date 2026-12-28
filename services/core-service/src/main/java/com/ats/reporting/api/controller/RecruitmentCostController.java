@@ -5,8 +5,8 @@ import com.ats.reporting.application.response.RecruitmentCostResponse;
 import com.ats.reporting.application.usecase.RecruitmentCostUseCase;
 import com.ats.reporting.application.usecase.RecruitmentCostUseCase.Cost;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.BaseController;
 import jakarta.validation.Valid;
@@ -27,7 +27,7 @@ import java.util.List;
 /** Money spent on recruiting, the base of the cost per hire. */
 @RestController
 @RequestMapping("/api/v1/recruitment-costs")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+@RequiresPermission(Permissions.RECRUITMENT_COST_MANAGE)
 public class RecruitmentCostController extends BaseController {
 
     private final RecruitmentCostUseCase useCase;

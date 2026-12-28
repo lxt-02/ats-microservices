@@ -3,8 +3,8 @@ package com.ats.notification.api.controller;
 import com.ats.notification.application.response.UserNotificationResponse;
 import com.ats.notification.application.usecase.UserNotificationsUseCase;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.BaseController;
 import com.ats.shared.web.PageResponse;
@@ -20,7 +20,7 @@ import java.util.Map;
 /** The in-app notifications of the signed-in user. */
 @RestController
 @RequestMapping("/api/v1/notifications")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+@RequiresPermission(Permissions.NOTIFICATION_VIEW)
 public class UserNotificationController extends BaseController {
 
     private static final int MAX_SIZE = 50;

@@ -34,6 +34,8 @@ public final class AtsClient {
     private static final String MAILPIT = setting("ATS_MAILPIT_URL", "http://localhost:8025");
     private static final String JWT_SECRET = setting("ATS_JWT_SECRET",
             "dev-only-change-this-ats-jwt-secret-32-chars-minimum");
+    /** An active admin account; the one of ATS_FIRST_ADMIN_EMAIL has id 1 when the database was empty. */
+    public static final long ADMIN_ID = Long.parseLong(setting("ATS_ADMIN_ID", "1"));
     private static final Duration PATIENCE = Duration.ofSeconds(30);
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final HttpClient HTTP = HttpClient.newHttpClient();

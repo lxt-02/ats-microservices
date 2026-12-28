@@ -1,5 +1,6 @@
 package com.ats.user.application.usecase;
 
+import com.ats.shared.security.access.AccessGrantsCache;
 import com.ats.user.application.command.ChangeUserRoleCommand;
 import com.ats.user.application.response.UserResponse;
 import com.ats.user.application.service.UserResponses;
@@ -14,16 +15,20 @@ public class ChangeUserRoleUseCase {
 
     private final UserRepository userRepository;
     private final UserLoader userLoader;
+    private final AccessGrantsCache grants;
 
-    public ChangeUserRoleUseCase(UserRepository userRepository, UserLoader userLoader) {
+    public ChangeUserRoleUseCase(UserRepository userRepository, UserLoader userLoader, AccessGrantsCache grants) {
         this.userRepository = userRepository;
         this.userLoader = userLoader;
+        this.grants = grants;
     }
 
     @Transactional
     public UserResponse execute(ChangeUserRoleCommand command, String actor) {
         User user = userLoader.load(command.id());
         user.changeRole(command.role(), actor);
-        return UserResponses.from(userRepository.save(user));
+        User saved = userRepository.save(user);
+        grants.evict(command.id());
+        return UserResponses.from(saved);
     }
 }

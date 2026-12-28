@@ -5,8 +5,8 @@ import com.ats.eventdelivery.api.request.ReplayEventsRequest;
 import com.ats.eventdelivery.application.response.FailedEventResponse;
 import com.ats.eventdelivery.application.usecase.ManageFailedEventsUseCase;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.BaseController;
 import com.ats.shared.web.PageResponse;
@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** UC-04.10: events that failed all their attempts, in every service. */
 @RestController
 @RequestMapping("/api/v1/failed-events")
-@RequiresRole(Roles.ADMIN)
+@RequiresPermission(Permissions.FAILED_EVENT_MANAGE)
 public class FailedEventController extends BaseController {
 
     private static final int MAX_SIZE = 50;

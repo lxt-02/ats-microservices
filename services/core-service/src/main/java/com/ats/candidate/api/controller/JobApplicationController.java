@@ -22,8 +22,8 @@ import com.ats.candidate.application.usecase.RecordOfferOutcomeUseCase;
 import com.ats.candidate.application.usecase.ReopenApplicationUseCase;
 import com.ats.candidate.application.usecase.TransferApplicationUseCase;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.PageResponse;
 import jakarta.validation.Valid;
@@ -45,7 +45,7 @@ import java.util.List;
  */
 @RestController
 @RequestMapping("/api/v1/applications")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+@RequiresPermission(Permissions.APPLICATION_VIEW)
 public class JobApplicationController {
 
     private static final int OK = HttpStatus.OK.value();
@@ -101,7 +101,7 @@ public class JobApplicationController {
 
     /** UC-02.7 / UC-02.9: move to the next stage, or reject (MSG-PIPE-003 is confirmed on screen). */
     @PostMapping("/{id}/move")
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+    @RequiresPermission(Permissions.APPLICATION_MANAGE)
     public ApiResponse<ApplicationDetailResponse> move(@PathVariable Long id,
                                                        @Valid @RequestBody MoveApplicationRequest request,
                                                        CurrentUser user) {
@@ -109,7 +109,7 @@ public class JobApplicationController {
     }
 
     @PostMapping("/{id}/reopen")
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+    @RequiresPermission(Permissions.APPLICATION_MANAGE)
     public ApiResponse<ApplicationDetailResponse> reopen(@PathVariable Long id,
                                                          @Valid @RequestBody(required = false)
                                                          ReopenApplicationRequest request,
@@ -120,7 +120,7 @@ public class JobApplicationController {
 
     /** UC-02.10 (BRULE-04). MSG-PIPE-001 on success, MSG-PIPE-002 when blocked. */
     @PostMapping("/{id}/transfer")
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+    @RequiresPermission(Permissions.APPLICATION_MANAGE)
     public ApiResponse<TransferResponse> transfer(@PathVariable Long id,
                                                   @Valid @RequestBody TransferApplicationRequest request,
                                                   CurrentUser user) {
@@ -130,7 +130,7 @@ public class JobApplicationController {
 
     /** UC-03.3 Approve &amp; Assign / UC-03.4 Reject, by the job's hiring manager. */
     @PostMapping("/{id}/hm-decision")
-    @RequiresRole(Roles.HIRING_MANAGER)
+    @RequiresPermission(Permissions.APPLICATION_HM_DECIDE)
     public ApiResponse<ApplicationDetailResponse> hmDecision(@PathVariable Long id,
                                                              @Valid @RequestBody HmDecisionRequest request,
                                                              CurrentUser user) {
@@ -139,7 +139,7 @@ public class JobApplicationController {
 
     /** UC-02.18 Update Offer Status. */
     @PostMapping("/{id}/offer-outcome")
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+    @RequiresPermission(Permissions.APPLICATION_MANAGE)
     public ApiResponse<ApplicationDetailResponse> offerOutcome(@PathVariable Long id,
                                                                @Valid @RequestBody OfferOutcomeRequest request,
                                                                CurrentUser user) {
@@ -153,6 +153,7 @@ public class JobApplicationController {
 
     /** UC-02.8 Add Evaluation Notes. */
     @PostMapping("/{id}/notes")
+    @RequiresPermission(Permissions.APPLICATION_NOTE_ADD)
     public ResponseEntity<ApiResponse<EvaluationNoteResponse>> addNote(@PathVariable Long id,
                                                                        @Valid @RequestBody NoteRequest request,
                                                                        CurrentUser user) {

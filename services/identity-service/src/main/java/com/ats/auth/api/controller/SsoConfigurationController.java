@@ -12,8 +12,8 @@ import com.ats.auth.application.usecase.GetSsoConfigurationByIdUseCase;
 import com.ats.auth.application.usecase.UpdateSsoConfigurationUseCase;
 import com.ats.auth.domain.enums.SsoProviderType;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -32,7 +32,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/sso-configurations")
-@RequiresRole(Roles.ADMIN)
+@RequiresPermission(Permissions.SSO_CONFIGURATION_MANAGE)
 public class SsoConfigurationController {
 
     private static final int OK = HttpStatus.OK.value();

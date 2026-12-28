@@ -61,6 +61,9 @@ class StaffLoginIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        jdbc.update("INSERT INTO users (id, full_name, email, role, auth_provider, status) OVERRIDING SYSTEM VALUE"
+                + " SELECT 999, 'Test Admin', 'test.admin@example.com', 'ADMIN', 'LOCAL', 'ACTIVE'"
+                + " WHERE NOT EXISTS (SELECT 1 FROM users WHERE id = 999)");
         provider = new FakeIdentityProvider();
         configuration = ((Number) JsonPath.read(configure("KEYCLOAK", provider.issuer(), "ATS_SSO_TEST_SECRET")
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.data.id"))
