@@ -122,6 +122,12 @@ public final class RecruitmentMetrics {
     }
 
     /** Source of an application: utm_source, else the declared source, else "Direct" (case-insensitive). */
+    /** Rounded to whole VND; null without a hire or a cost. */
+    public static BigDecimal costPerHire(BigDecimal cost, long hired) {
+        return cost == null || cost.signum() == 0 || hired == 0 ? null
+                : cost.divide(BigDecimal.valueOf(hired), 0, RoundingMode.HALF_UP);
+    }
+
     public static String sourceKey(ApplicationFact fact) {
         return label(fact.utmSource() != null ? fact.utmSource() : fact.source());
     }

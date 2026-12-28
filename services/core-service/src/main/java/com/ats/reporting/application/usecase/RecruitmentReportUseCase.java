@@ -10,6 +10,7 @@ import com.ats.reporting.application.response.ReportFile;
 import com.ats.reporting.application.response.SourceReportResponse;
 import com.ats.reporting.domain.service.RecruitmentMetrics;
 import com.ats.reporting.domain.valueobject.ApplicationFact;
+import com.ats.reporting.infrastructure.persistence.RecruitmentCostRecord;
 import com.ats.shared.infrastructure.time.ClockConfiguration;
 import com.ats.shared.security.CurrentUser;
 import com.ats.shared.security.Roles;
@@ -17,6 +18,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -24,7 +26,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * UC-03.5 Extract Recruitment Reports and UC-03.6 Sourcing UTM Metrics. Recruiters and hiring managers see the
@@ -35,21 +39,23 @@ public class RecruitmentReportUseCase {
 
     public enum GroupBy { SOURCE, MEDIUM, CAMPAIGN }
 
-    public enum Format { XLSX, CSV }
+    public enum Format { XLSX, PDF, CSV }
 
     private static final int MAX_RANGE_DAYS = 3660;
 
     private final ReportingReadQuery readQuery;
     private final JobDirectory jobs;
     private final DepartmentDirectory departments;
+    private final RecruitmentCostUseCase costs;
     private final ReportExporter exporter;
     private final Clock clock;
 
     public RecruitmentReportUseCase(ReportingReadQuery readQuery, JobDirectory jobs, DepartmentDirectory departments,
-                                    ReportExporter exporter, Clock clock) {
+                                    RecruitmentCostUseCase costs, ReportExporter exporter, Clock clock) {
         this.readQuery = readQuery;
         this.jobs = jobs;
         this.departments = departments;
+        this.costs = costs;
         this.exporter = exporter;
         this.clock = clock;
     }
@@ -58,14 +64,14 @@ public class RecruitmentReportUseCase {
     public PipelineReportResponse pipeline(Long jobId, Long departmentId, LocalDate from, LocalDate to,
                                            CurrentUser user) {
         ReportFilter filter = filter(jobId, departmentId, from, to, user);
-        return pipeline(filter, facts(filter));
+        return pipeline(filter, facts(filter), costs.find(filter));
     }
 
     @Transactional(readOnly = true)
     public SourceReportResponse sources(Long jobId, Long departmentId, LocalDate from, LocalDate to, GroupBy groupBy,
                                         CurrentUser user) {
         ReportFilter filter = filter(jobId, departmentId, from, to, user);
-        return sources(facts(filter), groupBy == null ? GroupBy.SOURCE : groupBy);
+        return sources(facts(filter), groupBy == null ? GroupBy.SOURCE : groupBy, costs.find(filter));
     }
 
     /** Non-UI function 18: the report as a file to share offline with the HR Director. */
@@ -74,13 +80,17 @@ public class RecruitmentReportUseCase {
                              CurrentUser user) {
         ReportFilter filter = filter(jobId, departmentId, from, to, user);
         List<ApplicationFact> facts = facts(filter);
-        PipelineReportResponse pipeline = pipeline(filter, facts);
-        SourceReportResponse sources = sources(facts, GroupBy.SOURCE);
+        List<RecruitmentCostRecord> spent = costs.find(filter);
+        PipelineReportResponse pipeline = pipeline(filter, facts, spent);
+        SourceReportResponse sources = sources(facts, GroupBy.SOURCE, spent);
         String name = "recruitment-report-" + LocalDate.now(clock.withZone(ClockConfiguration.BUSINESS_ZONE));
-        return format == Format.CSV
-                ? new ReportFile(name + ".csv", "text/csv; charset=UTF-8", exporter.csv(pipeline, sources))
-                : new ReportFile(name + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                exporter.xlsx(pipeline, sources));
+        return switch (format) {
+            case CSV -> new ReportFile(name + ".csv", "text/csv; charset=UTF-8", exporter.csv(pipeline, sources));
+            case PDF -> new ReportFile(name + ".pdf", "application/pdf", exporter.pdf(pipeline, sources));
+            case XLSX -> new ReportFile(name + ".xlsx",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    exporter.xlsx(pipeline, sources));
+        };
     }
 
     private List<ApplicationFact> facts(ReportFilter filter) {
@@ -90,7 +100,8 @@ public class RecruitmentReportUseCase {
         return readQuery.facts(filter);
     }
 
-    private PipelineReportResponse pipeline(ReportFilter filter, List<ApplicationFact> facts) {
+    private PipelineReportResponse pipeline(ReportFilter filter, List<ApplicationFact> facts,
+                                            List<RecruitmentCostRecord> spent) {
         long total = facts.size();
         Map<String, Long> funnel = RecruitmentMetrics.funnel(facts);
         List<PipelineReportResponse.FunnelStage> stages = new ArrayList<>();
@@ -104,22 +115,42 @@ public class RecruitmentReportUseCase {
         List<PipelineReportResponse.TeamAssignment> assignments = teams.entrySet().stream()
                 .map(e -> new PipelineReportResponse.TeamAssignment(e.getKey(), names.get(e.getKey()), e.getValue()))
                 .sorted((a, b) -> Long.compare(b.candidates(), a.candidates())).toList();
+        BigDecimal cost = total(spent);
         OptionalDouble days = RecruitmentMetrics.averageDaysToHire(facts);
         return new PipelineReportResponse(new PipelineReportResponse.Filter(filter.jobId(), filter.departmentId(),
                 filter.from(), filter.to()), total, stages, conversions, RecruitmentMetrics.outcomes(facts),
-                days.isPresent() ? days.getAsDouble() : null, assignments, clock.instant());
+                days.isPresent() ? days.getAsDouble() : null, cost,
+                RecruitmentMetrics.costPerHire(cost, funnel.get("HIRED")), assignments, clock.instant());
     }
 
-    private static SourceReportResponse sources(List<ApplicationFact> facts, GroupBy groupBy) {
+    private static SourceReportResponse sources(List<ApplicationFact> facts, GroupBy groupBy,
+                                                List<RecruitmentCostRecord> spent) {
         Function<ApplicationFact, String> key = switch (groupBy) {
             case SOURCE -> RecruitmentMetrics::sourceKey;
             case MEDIUM -> fact -> RecruitmentMetrics.label(fact.utmMedium());
             case CAMPAIGN -> fact -> fact.utmCampaign() == null || fact.utmCampaign().isBlank() ? "(none)"
                     : fact.utmCampaign().trim();
         };
-        return new SourceReportResponse(groupBy.name(), RecruitmentMetrics.bySource(facts, key).stream()
-                .map(s -> new SourceReportResponse.Row(s.source(), s.applications(), s.cvPassed(), s.interviewed(),
-                        s.offered(), s.hired(), s.cvPassRate(), s.hireRate())).toList());
+        Map<String, List<RecruitmentCostRecord>> bySource = spent.stream().filter(cost -> cost.getSource() != null)
+                .collect(Collectors.groupingBy(RecruitmentCostRecord::getSource, TreeMap::new, Collectors.toList()));
+        List<SourceReportResponse.Row> rows = new ArrayList<>();
+        RecruitmentMetrics.bySource(facts, key).forEach(s -> {
+            List<RecruitmentCostRecord> costs = bySource.remove(s.source());
+            BigDecimal cost = groupBy == GroupBy.SOURCE ? total(costs == null ? List.of() : costs) : null;
+            rows.add(new SourceReportResponse.Row(s.source(), s.applications(), s.cvPassed(), s.interviewed(),
+                    s.offered(), s.hired(), s.cvPassRate(), s.hireRate(), cost,
+                    RecruitmentMetrics.costPerHire(cost, s.hired())));
+        });
+        if (groupBy == GroupBy.SOURCE) {
+            // Money spent on a source that has not brought any application yet
+            bySource.forEach((source, costs) -> rows.add(new SourceReportResponse.Row(source, 0, 0, 0, 0, 0,
+                    RecruitmentMetrics.rate(0, 0), RecruitmentMetrics.rate(0, 0), total(costs), null)));
+        }
+        return new SourceReportResponse(groupBy.name(), rows);
+    }
+
+    private static BigDecimal total(List<RecruitmentCostRecord> costs) {
+        return costs.stream().map(RecruitmentCostRecord::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private ReportFilter filter(Long jobId, Long departmentId, LocalDate from, LocalDate to, CurrentUser user) {

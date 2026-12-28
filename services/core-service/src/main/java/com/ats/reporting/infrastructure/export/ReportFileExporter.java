@@ -20,7 +20,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Excel (one sheet per section) and CSV (sections one after another) versions of the recruitment report. */
+/** Excel (one sheet per section), PDF and CSV (sections one after another) versions of the recruitment report. */
 @Component
 public class ReportFileExporter implements ReportExporter {
 
@@ -53,12 +53,28 @@ public class ReportFileExporter implements ReportExporter {
                         }
                     }
                 }
-                for (int c = 0; c < 8; c++) {
+                for (int c = 0; c < 10; c++) {
                     sheet.setColumnWidth(c, 24 * 256);
                 }
             }
             workbook.write(out);
             return out.toByteArray();
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Could not write the report", ex);
+        }
+    }
+
+    @Override
+    public byte[] pdf(PipelineReportResponse pipeline, SourceReportResponse sources) {
+        try (PdfTables pdf = new PdfTables("Recruitment report")) {
+            for (Section section : sections(pipeline, sources)) {
+                pdf.table(section.title(), section.rows());
+                if (section.title().equals("Funnel")) {
+                    pdf.bars("Pipeline chart", pipeline.funnel().stream()
+                            .map(stage -> new PdfTables.Bar(stage.label(), stage.count())).toList());
+                }
+            }
+            return pdf.toBytes();
         } catch (IOException ex) {
             throw new UncheckedIOException("Could not write the report", ex);
         }
@@ -92,6 +108,8 @@ public class ReportFileExporter implements ReportExporter {
         summary.add(List.of("Applications", pipeline.totalApplications()));
         pipeline.outcomes().forEach((key, value) -> summary.add(List.of(key, value)));
         summary.add(row("Average days to hire", pipeline.averageDaysToHire()));
+        summary.add(row("Recruitment cost (VND)", pipeline.totalCost()));
+        summary.add(row("Cost per hire (VND)", pipeline.costPerHire()));
         sections.add(new Section("Summary", summary));
 
         List<List<Object>> funnel = new ArrayList<>();
@@ -111,9 +129,9 @@ public class ReportFileExporter implements ReportExporter {
 
         List<List<Object>> bySource = new ArrayList<>();
         bySource.add(List.of("Source", "Applications", "CV passed", "Interviewed", "Offered", "Hired",
-                "CV pass rate %", "Hire rate %"));
+                "CV pass %", "Hire %", "Cost (VND)", "Cost per hire"));
         sources.rows().forEach(s -> bySource.add(row(s.source(), s.applications(), s.cvPassed(), s.interviewed(),
-                s.offered(), s.hired(), s.cvPassRate(), s.hireRate())));
+                s.offered(), s.hired(), s.cvPassRate(), s.hireRate(), s.cost(), s.costPerHire())));
         sections.add(new Section("Sources", bySource));
         return sections;
     }

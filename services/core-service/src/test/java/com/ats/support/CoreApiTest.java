@@ -291,6 +291,16 @@ public abstract class CoreApiTest {
         }
     }
 
+    protected byte[] download(String path, String token) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Bearer " + token).build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            assertEquals(200, response.statusCode());
+            return response.body();
+        }
+    }
+
     protected static String text(HttpResponse<String> response, String field) {
         Matcher matcher = Pattern.compile("\"" + field + "\":\"([^\"]*)\"").matcher(response.body());
         assertTrue(matcher.find(), response.body());

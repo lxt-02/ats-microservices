@@ -111,6 +111,7 @@ Phân quyền 2 lớp:
 
 | Method | Path | Ai dùng |
 |---|---|---|
+| GET/POST/PUT/DELETE | `/api/v1/recruitment-costs?from=&to=`, `/{id}` `{date, amount, source, jobId, description}` | Admin; recruiter với job của mình |
 | GET | `/api/v1/audit-logs?entityType=&entityId=&action=&userId=&from=&to=&page=&size=` (from, to: ngày giờ VN, tính cả hai) | Admin |
 | GET | `/api/v1/public/jobs?keyword=&departmentId=&location=&employmentType=&sort=MOST_RECENT&page=&size=` | Công khai |
 | GET | `/api/v1/public/jobs/{id}`, `/api/v1/public/jobs/filters` | Công khai |
@@ -350,8 +351,9 @@ DRAFT → PENDING_APPROVAL → APPROVED → SENT → ACCEPTED / DECLINED / EXPIR
   HM → Offer, Offer → Hire, tổng thể. Kèm kết quả (đang xử lý / tuyển / loại / từ chối offer / chuyển job), số ngày
   trung bình tới khi tuyển, phân bổ ứng viên theo team.
 - Nguồn: theo `utm_source` (không có thì theo nguồn khai báo, không có nữa là "Direct"), hoặc theo medium/campaign.
-- Xuất Excel (mỗi phần một sheet) hoặc CSV (UTF-8 có BOM, chặn công thức) để gửi HR Director.
-- Chưa có Cost-per-hire vì hệ thống chưa lưu chi phí tuyển dụng.
+- Xuất `format=XLSX` (mỗi phần một sheet), `PDF` (có biểu đồ phễu) hoặc `CSV` (UTF-8 có BOM, chặn công thức) để gửi HR Director.
+- Cost-per-hire: SRS không nói chi phí lấy từ đâu, nên Admin hoặc recruiter của job nhập tay ở `/api/v1/recruitment-costs` (ngày, số
+  tiền VND, nguồn, job, ghi chú). Báo cáo chia tổng chi phí trong khoảng ngày cho số người được tuyển, chung và theo từng nguồn.
 
 ### Email tự động (UC-01.3 – 01.6, 02.14, 02.17, 03.1, 04.4)
 
