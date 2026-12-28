@@ -45,17 +45,20 @@
          WHERE c.is_deleted = FALSE
         <include refid="visibility"/>
         <if test="f.keyword != null">
-           AND (LOWER(c.full_name) LIKE #{f.keyword} ESCAPE '\'
-                OR LOWER(c.email) LIKE #{f.keyword} ESCAPE '\'
-                OR c.phone LIKE #{f.keyword} ESCAPE '\'
-                OR EXISTS (SELECT 1 FROM cvs kx
-                            WHERE kx.candidate_id = c.id AND kx.is_deleted = FALSE
-                              AND LOWER(kx.content_text) LIKE #{f.keyword} ESCAPE '\'
-                            <include refid="cvVisibility"><property name="cv" value="kx"/></include>)
+           <!-- UNION instead of OR, so that each part can use its own trigram index (NFR-PERF-06) -->
+           AND c.id IN (
+                SELECT k.id FROM candidates k
+                 WHERE LOWER(k.full_name) LIKE #{f.keyword} ESCAPE '\'
+                    OR LOWER(k.email) LIKE #{f.keyword} ESCAPE '\'
+                    OR k.phone LIKE #{f.keyword} ESCAPE '\'
+                UNION
+                SELECT kx.candidate_id FROM cvs kx
+                 WHERE kx.is_deleted = FALSE AND LOWER(kx.content_text) LIKE #{f.keyword} ESCAPE '\'
+                <include refid="cvVisibility"><property name="cv" value="kx"/></include>
                 <if test="f.keywordSkillIds != null">
-                OR EXISTS (SELECT 1 FROM candidate_skills ks
-                            WHERE ks.candidate_id = c.id AND ks.skill_id IN
-                <foreach collection="f.keywordSkillIds" item="id" open="(" separator="," close=")">#{id}</foreach>)
+                UNION
+                SELECT ks.candidate_id FROM candidate_skills ks WHERE ks.skill_id IN
+                <foreach collection="f.keywordSkillIds" item="id" open="(" separator="," close=")">#{id}</foreach>
                 </if>)
         </if>
         <if test="f.skillIds != null">

@@ -23,7 +23,7 @@ import java.util.Map;
 @RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
 public class UserNotificationController extends BaseController {
 
-    private static final int MAX_SIZE = 100;
+    private static final int MAX_SIZE = 50;
 
     private final UserNotificationsUseCase useCase;
 
