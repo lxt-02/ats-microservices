@@ -1,0 +1,16 @@
+# Shown in Grafana under Alerting > Alert rules (NFR-QA-11).
+groups:
+  - name: events
+    rules:
+      - alert: EventsNotDelivered
+        expr: ats_outbox_oldest_age_seconds > 300
+        labels:
+          severity: critical
+        annotations:
+          summary: "The oldest undelivered event of {{ $labels.application }} is more than 5 minutes old"
+      - alert: FailedEvents
+        expr: ats_events_failed > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} events failed all their attempts (Admin > Failed events)"

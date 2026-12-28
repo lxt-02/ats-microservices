@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ats.eventdelivery.infrastructure.persistence.FailedEventMapper">
+
+    <sql id="columns">
+        id, event_id, consumer, event_type, occurred_at, message, attempts, last_error, last_failed_at
+    </sql>
+
+    <update id="addFailure">
+        UPDATE failed_events
+           SET attempts = attempts + #{attempts}, last_error = #{lastError}, last_failed_at = #{lastFailedAt},
+               status = 'FAILED'
+         WHERE event_id = #{eventId} AND consumer = #{consumer}
+    </update>
+
+    <insert id="insert">
+        INSERT INTO failed_events (event_id, consumer, event_type, occurred_at, message, attempts, last_error,
+                                   last_failed_at, status)
+        VALUES (#{eventId}, #{consumer}, #{eventType}, #{occurredAt}, #{message}, #{attempts}, #{lastError},
+                #{lastFailedAt}, 'FAILED')
+    </insert>
+
+    <select id="findFailed" resultType="com.ats.eventdelivery.infrastructure.persistence.FailedEventRecord">
+        SELECT <include refid="columns"/> FROM failed_events
+         WHERE status = 'FAILED'
+         ORDER BY last_failed_at DESC, id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countFailed" resultType="long">
+        SELECT COUNT(*) FROM failed_events WHERE status = 'FAILED'
+    </select>
+
+    <select id="lockFailed" resultType="com.ats.eventdelivery.infrastructure.persistence.FailedEventRecord">
+        SELECT <include refid="columns"/> FROM failed_events WHERE id = #{id} AND status = 'FAILED' FOR UPDATE
+    </select>
+
+    <update id="markHandled">
+        UPDATE failed_events
+           SET status = #{status}, handled_by = #{actor}, handled_at = #{now}, dismiss_reason = #{reason}
+         WHERE id = #{id}
+    </update>
+</mapper>

@@ -76,7 +76,7 @@ public class InterviewAssembler {
                 interview.getTemplateId(),
                 notes == null || notes.result() == null ? null : notes.result().name(),
                 notes == null ? null : notes.score(), notes == null ? null : notes.comments(),
-                notes == null ? null : notes.interviewDate());
+                notes == null ? null : notes.interviewDate(), interview.getCancelReason());
     }
 
     public static InterviewTemplateResponse toResponse(InterviewTemplate template) {

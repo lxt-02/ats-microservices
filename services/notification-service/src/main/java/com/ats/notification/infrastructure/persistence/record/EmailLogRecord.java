@@ -21,6 +21,7 @@ public class EmailLogRecord {
     private Long applicationId;
     private Long interviewId;
     private String attachments;
+    private String eventId;
     private String status;
     private Integer attempts;
     private String lastError;

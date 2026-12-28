@@ -28,6 +28,7 @@ public class EmailLog {
     private final Long applicationId;
     private final Long interviewId;
     private final List<AttachmentRef> attachments;
+    private final String eventId;
     private EmailStatus status;
     private int attempts;
     private String lastError;
@@ -37,7 +38,7 @@ public class EmailLog {
     private final String createdBy;
 
     private EmailLog(Long id, EmailType type, int templateVersion, String recipient, String subject, String bodyHtml,
-                     Long applicationId, Long interviewId, List<AttachmentRef> attachments, EmailStatus status,
+                     Long applicationId, Long interviewId, List<AttachmentRef> attachments, String eventId, EmailStatus status,
                      int attempts, String lastError, Instant nextAttemptAt, Instant sentAt, Instant createdAt,
                      String createdBy) {
         this.id = id;
@@ -48,6 +49,7 @@ public class EmailLog {
         this.bodyHtml = bodyHtml;
         this.applicationId = applicationId;
         this.interviewId = interviewId;
+        this.eventId = eventId;
         this.attachments = attachments == null ? List.of() : List.copyOf(attachments);
         this.status = Objects.requireNonNull(status);
         this.attempts = attempts;
@@ -60,26 +62,26 @@ public class EmailLog {
 
     public static EmailLog queue(EmailType type, int templateVersion, String recipient, String subject,
                                  String storedBody, Long applicationId, Long interviewId,
-                                 List<AttachmentRef> attachments, String actor, Instant now) {
+                                 List<AttachmentRef> attachments, String eventId, String actor, Instant now) {
         return new EmailLog(null, type, templateVersion, recipient, subject, storedBody, applicationId, interviewId,
-                attachments, EmailStatus.PENDING, 0, null, now, null, now, actor);
+                attachments, eventId, EmailStatus.PENDING, 0, null, now, null, now, actor);
     }
 
     /** Not sent on purpose; nothing to retry. */
     public static EmailLog skipped(EmailType type, int templateVersion, String recipient, String subject,
                                    String storedBody, Long applicationId, Long interviewId, String reason,
-                                   String actor, Instant now) {
+                                   String eventId, String actor, Instant now) {
         return new EmailLog(null, type, templateVersion, recipient, subject, storedBody, applicationId, interviewId,
-                List.of(), EmailStatus.SKIPPED, 0, reason, null, null, now, actor);
+                List.of(), eventId, EmailStatus.SKIPPED, 0, reason, null, null, now, actor);
     }
 
     public static EmailLog restore(Long id, EmailType type, int templateVersion, String recipient, String subject,
                                    String bodyHtml, Long applicationId, Long interviewId,
-                                   List<AttachmentRef> attachments, EmailStatus status, int attempts,
+                                   List<AttachmentRef> attachments, String eventId, EmailStatus status, int attempts,
                                    String lastError, Instant nextAttemptAt, Instant sentAt, Instant createdAt,
                                    String createdBy) {
         return new EmailLog(id, type, templateVersion, recipient, subject, bodyHtml, applicationId, interviewId,
-                attachments, status, attempts, lastError, nextAttemptAt, sentAt, createdAt, createdBy);
+                attachments, eventId, status, attempts, lastError, nextAttemptAt, sentAt, createdAt, createdBy);
     }
 
     public boolean isDue(Instant now) {
@@ -94,18 +96,23 @@ public class EmailLog {
         lastError = null;
     }
 
-    /** Records a failed attempt and plans the next one, or gives up (sensitive emails are never retried). */
+    /** Records a failed attempt and plans the next one, or gives up. */
     public void markFailed(String error, Instant now) {
         attempts++;
         lastError = error == null ? "Unknown error" : error.substring(0, Math.min(error.length(), MAX_ERROR));
         int retriesDone = attempts - 1;
-        if (type.isSensitive() || retriesDone >= RETRY_DELAYS.size()) {
+        if (!canBeSentAgain() || retriesDone >= RETRY_DELAYS.size()) {
             status = EmailStatus.FAILED;
             nextAttemptAt = null;
         } else {
             status = EmailStatus.PENDING;
             nextAttemptAt = now.plus(RETRY_DELAYS.get(retriesDone));
         }
+    }
+
+    /** The content of a sensitive email is not stored: only an event can prepare it again. */
+    public boolean canBeSentAgain() {
+        return !type.isSensitive() || eventId != null;
     }
 
     public void markSkipped(String reason) {
@@ -130,6 +137,7 @@ public class EmailLog {
     public Long getApplicationId() { return applicationId; }
     public Long getInterviewId() { return interviewId; }
     public List<AttachmentRef> getAttachments() { return attachments; }
+    public String getEventId() { return eventId; }
     public EmailStatus getStatus() { return status; }
     public int getAttempts() { return attempts; }
     public String getLastError() { return lastError; }

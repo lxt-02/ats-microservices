@@ -85,6 +85,7 @@ public class MyBatisNotificationRepository implements EmailTemplateRepository, E
         record.setApplicationId(log.getApplicationId());
         record.setInterviewId(log.getInterviewId());
         record.setAttachments(AttachmentRef.format(log.getAttachments()));
+        record.setEventId(log.getEventId());
         record.setStatus(log.getStatus().name());
         record.setAttempts(log.getAttempts());
         record.setLastError(log.getLastError());
@@ -111,6 +112,27 @@ public class MyBatisNotificationRepository implements EmailTemplateRepository, E
     }
 
     @Override
+    public boolean claim(Long id, Instant now, Instant until) {
+        return mapper.claimLog(id, now, until) == 1;
+    }
+
+    @Override
+    public List<EmailLog> findSentWithContent(EmailType type, int limit) {
+        return mapper.findSentWithContent(type.name(), limit).stream().map(MyBatisNotificationRepository::toLog)
+                .toList();
+    }
+
+    @Override
+    public void removeContent(Long id) {
+        mapper.removeLogContent(id);
+    }
+
+    @Override
+    public void erase(List<Long> applicationIds, String email) {
+        mapper.eraseLogs(applicationIds, email);
+    }
+
+    @Override
     public boolean existsActive(EmailType type, Long applicationId) {
         return mapper.countActiveLogs(type.name(), applicationId) > 0;
     }
@@ -132,7 +154,7 @@ public class MyBatisNotificationRepository implements EmailTemplateRepository, E
         return EmailLog.restore(record.getId(), EmailType.valueOf(record.getEmailType()),
                 record.getTemplateVersion() == null ? 0 : record.getTemplateVersion(), record.getRecipient(),
                 record.getSubject(), record.getBodyHtml(), record.getApplicationId(), record.getInterviewId(),
-                AttachmentRef.parse(record.getAttachments()), EmailStatus.valueOf(record.getStatus()),
+                AttachmentRef.parse(record.getAttachments()), record.getEventId(), EmailStatus.valueOf(record.getStatus()),
                 record.getAttempts() == null ? 0 : record.getAttempts(), record.getLastError(),
                 record.getNextAttemptAt(), record.getSentAt(), record.getCreatedAt(), record.getCreatedBy());
     }

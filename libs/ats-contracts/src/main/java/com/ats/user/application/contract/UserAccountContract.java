@@ -2,6 +2,7 @@ package com.ats.user.application.contract;
 
 import com.ats.user.application.response.UserResponse;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -14,6 +15,9 @@ public interface UserAccountContract {
     String ACTIVE_STATUS = "ACTIVE";
 
     Optional<UserResponse> findById(Long userId);
+
+    /** Accounts that may sign in and have this role, e.g. to tell every admin. */
+    List<UserResponse> findActiveByRole(String role);
 
     Optional<UserResponse> findByEmail(String email);
 

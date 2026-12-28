@@ -130,11 +130,12 @@ public class HiringManagerEmailActionUseCase {
         token.use(decision, now);
         tokenRepository.save(token);
         String actor = String.valueOf(manager.id());
-        applications.addNote(application.id(), manager.id(), (approve ? "Approved for interview" : "Rejected")
-                + " by the hiring manager from email" + (cleanComment == null ? "." : ": " + cleanComment));
+        // first what can be refused: core-service has a transaction of its own
         if (!approve) {
             applications.moveTo(application.id(), "REJECTED", cleanComment, actor);
         }
+        applications.addNote(application.id(), manager.id(), (approve ? "Approved for interview" : "Rejected")
+                + " by the hiring manager from email" + (cleanComment == null ? "." : ": " + cleanComment));
         return view(rawToken);
     }
 

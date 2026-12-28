@@ -15,7 +15,7 @@ public class NotificationSettings {
     private String companyName = "ATS";
     private String fromAddress = "careers@ats.local";
     private String fromName;
-    /** Public Career Site, e.g. https://careers.example.com (track links: /applications/{id}). */
+    /** Public Career Site, e.g. https://careers.example.com. */
     private String careerSiteUrl = "http://localhost:3000";
     /** Internal portal, e.g. https://ats.example.com (HM actionable links: /hm-actions/{token}). */
     private String portalUrl = "http://localhost:3000";

@@ -1,12 +1,15 @@
 package com.ats;
 
 import com.ats.candidate.application.event.ApplicationStatusChangedEvent;
+import com.ats.privacy.application.event.CandidateErasureConfirmedEvent;
 import com.ats.privacy.application.event.CandidateErasureRequestedEvent;
 import com.ats.privacy.application.event.PrivacyLinkRequestedEvent;
 import com.ats.privacy.application.event.PrivacyRequestDelayedEvent;
 import com.ats.privacy.application.event.PrivacyRequestFinishedEvent;
 import com.ats.privacy.application.usecase.ApplyRetentionUseCase;
 import com.ats.privacy.application.usecase.FollowUpErasuresUseCase;
+import com.ats.shared.messaging.EventConsumer;
+import com.ats.shared.messaging.EventMessage;
 import com.ats.support.CoreApiTest;
 import com.ats.support.RecordedEvents;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayInputStream;
 import java.net.URI;
@@ -29,6 +33,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -49,6 +54,12 @@ class PrivacyIntegrationTest extends CoreApiTest {
     private FollowUpErasuresUseCase followUp;
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private EventConsumer consumer;
+
+    @Autowired
+    private ObjectMapper json;
     @Autowired
     private RecordedEvents events;
     @Value("${ats.storage.cv-directory}")
@@ -355,9 +366,11 @@ class PrivacyIntegrationTest extends CoreApiTest {
                 candidateOf(application));
     }
 
-    private void confirm(long request, String service) throws Exception {
-        assertEquals(204, internal("/internal/privacy-requests/" + request + "/confirmations/" + service)
-                .statusCode());
+    /** As if the event had arrived from the other service. */
+    private void confirm(long request, String service) {
+        CandidateErasureConfirmedEvent event = new CandidateErasureConfirmedEvent(request, service);
+        consumer.consume(new EventMessage(UUID.randomUUID().toString(), "CandidateErasureConfirmed", 1, Instant.now(),
+                "test", event.recordKey(), json.valueToTree(event)));
     }
 
     private String status(long request) {

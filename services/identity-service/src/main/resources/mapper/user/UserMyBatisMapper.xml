@@ -106,4 +106,31 @@
          ORDER BY full_name, id
          LIMIT #{limit} OFFSET #{offset}
     </select>
+
+    <!-- erasing candidates (BRULE-28) -->
+    <select id="findCandidateIds" resultType="long">
+        SELECT id FROM users WHERE LOWER(email) = LOWER(#{email}) AND role = 'CANDIDATE' FOR UPDATE
+    </select>
+
+    <sql id="ids"><foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach></sql>
+
+    <update id="unlinkRefreshTokens">
+        UPDATE refresh_tokens SET replaced_by_id = NULL WHERE user_id IN <include refid="ids"/>
+    </update>
+
+    <delete id="deleteRefreshTokens">
+        DELETE FROM refresh_tokens WHERE user_id IN <include refid="ids"/>
+    </delete>
+
+    <delete id="deleteAuthTokens">
+        DELETE FROM auth_tokens WHERE user_id IN <include refid="ids"/>
+    </delete>
+
+    <delete id="deleteLockouts">
+        DELETE FROM login_lockouts WHERE user_id IN <include refid="ids"/>
+    </delete>
+
+    <delete id="deleteUsers">
+        DELETE FROM users WHERE id IN <include refid="ids"/>
+    </delete>
 </mapper>

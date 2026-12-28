@@ -5,8 +5,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Every automated email and the variables its template may use ({{name}}). Sensitive emails carry one-time links:
- * their stored copy is redacted and they are not retried (the user can ask again).
+ * Every automated email and the variables its template may use ({{name}}). Sensitive emails carry one-time links or a
+ * salary, which are left out of the stored copy. They are sent again only when an event asked for them: then the
+ * content is prepared anew with a new link. Otherwise the user can ask again.
  */
 public enum EmailType {
 
@@ -25,7 +26,19 @@ public enum EmailType {
     HM_PROFILE_SHARE(true, "hiringManagerName", "candidateEmail", "candidatePhone", "candidateSkills",
             "candidateExperience", "approveUrl", "rejectUrl", "expiresAt", "message"),
     PASSWORD_RESET(true, "resetUrl", "expiresAt"),
-    EMAIL_VERIFICATION(true, "verifyUrl", "expiresAt");
+    EMAIL_VERIFICATION(true, "verifyUrl", "expiresAt"),
+    OFFER(true, "teamName", "baseSalary", "startDate", "candidateNotes", "offerUrl", "expiresAt"),
+    OFFER_CLOSED(false, "message"),
+    OFFER_APPROVAL(true, "approverName", "reminderPrefix", "teamName", "baseSalary", "jobSalary", "startDate", "reason",
+            "candidateNotes", "internalNotes", "reviewUrl"),
+    INTERVIEW_BOOKING(true, "roundName", "bookingUrl", "expiresAt"),
+    INTERVIEW_REMINDER(false, "recipientName", "roundName", "startsIn", "interviewDate", "interviewTime", "duration",
+            "location"),
+    JOB_INVITATION(false, "jobUrl"),
+    PRIVACY_LINK(true, "dataUrl", "expiresAt"),
+    PRIVACY_ANSWER(false, "message"),
+    /** Every notice to staff that also appears in the portal. */
+    STAFF_NOTICE(false, "recipientName", "title", "message", "openUrl");
 
     /** Variables every template may use. */
     public static final List<String> COMMON_VARIABLES = List.of("companyName", "candidateName", "jobTitle",
