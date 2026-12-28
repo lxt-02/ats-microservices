@@ -111,6 +111,8 @@ Phân quyền 2 lớp:
 
 | Method | Path | Ai dùng |
 |---|---|---|
+| POST | `/api/v1/public/job-alerts` `{email, keyword, departmentId, location}` ("Get Notified When Jobs Open") | Công khai |
+| GET/POST/DELETE | `/api/v1/public/job-alerts/{token}`, `/{token}/confirm` | Công khai (link trong email) |
 | GET/POST/PUT/DELETE | `/api/v1/recruitment-costs?from=&to=`, `/{id}` `{date, amount, source, jobId, description}` | Admin; recruiter với job của mình |
 | GET | `/api/v1/audit-logs?entityType=&entityId=&action=&userId=&from=&to=&page=&size=` (from, to: ngày giờ VN, tính cả hai) | Admin |
 | GET | `/api/v1/public/jobs?keyword=&departmentId=&location=&employmentType=&sort=MOST_RECENT&page=&size=` | Công khai |
@@ -293,6 +295,12 @@ DRAFT → PENDING_APPROVAL → APPROVED → SENT → ACCEPTED / DECLINED / EXPIR
 - Ứng viên cũ: job đang đăng, trong phạm vi recruiter được xem, còn đồng ý lưu hồ sơ, có ít nhất một kỹ năng của job, chưa nộp job
   này và chưa từng được tuyển; lấy 20 người điểm cao nhất. Mời không tạo đơn. Đã được mời cho job khác trong 30 ngày → 409
   (`MATCHING_R3`), gửi lại với `confirmed=true` để vẫn mời.
+
+### Nhận tin việc làm mới (SRS 3.2.1)
+
+- Khách nhập email (và bộ lọc đang chọn), xác nhận bằng link trong email rồi mới nhận tin; không xác nhận thì xoá sau 48 giờ.
+- Mỗi giờ (`ats.job-alerts.cron`) gửi một email gồm các job mới đăng khớp bộ lọc. Email nào cũng có link để dừng.
+- Người yêu cầu xoá dữ liệu cá nhân cũng bị xoá khỏi danh sách này.
 
 ### Dữ liệu cá nhân (UC-01.14, UC-04.9, BRULE-26 – 29)
 

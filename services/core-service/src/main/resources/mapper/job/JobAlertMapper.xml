@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ats.job.infrastructure.persistence.mapper.JobAlertMapper">
+
+    <sql id="columns">id, email, keyword, department_id, location, created_at, confirmed_at, checked_at</sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO job_alerts (email, keyword, department_id, location, created_at, checked_at)
+        VALUES (#{email}, #{keyword}, #{departmentId}, #{location}, #{createdAt}, #{checkedAt})
+    </insert>
+
+    <select id="findById" resultType="com.ats.job.infrastructure.persistence.record.JobAlertRecord">
+        SELECT <include refid="columns"/> FROM job_alerts WHERE id = #{id}
+    </select>
+
+    <select id="findByEmail" resultType="com.ats.job.infrastructure.persistence.record.JobAlertRecord">
+        SELECT <include refid="columns"/> FROM job_alerts WHERE email = #{email} ORDER BY id
+    </select>
+
+    <select id="findConfirmed" resultType="com.ats.job.infrastructure.persistence.record.JobAlertRecord">
+        SELECT <include refid="columns"/> FROM job_alerts
+         WHERE confirmed_at IS NOT NULL AND id &gt; #{id}
+         ORDER BY id
+         LIMIT #{limit}
+    </select>
+
+    <update id="confirm">
+        UPDATE job_alerts SET confirmed_at = #{now} WHERE id = #{id} AND confirmed_at IS NULL
+    </update>
+
+    <update id="checked">
+        UPDATE job_alerts SET checked_at = #{now} WHERE id = #{id} AND checked_at = #{before}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM job_alerts WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteByEmail">
+        DELETE FROM job_alerts WHERE email = #{email}
+    </delete>
+
+    <delete id="deleteUnconfirmed">
+        DELETE FROM job_alerts WHERE confirmed_at IS NULL AND created_at &lt; #{createdBefore}
+    </delete>
+</mapper>

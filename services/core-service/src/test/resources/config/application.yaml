@@ -21,6 +21,8 @@ ats:
     follow-up-cron: "-"
   matching:
     score-cron: "-"
+  job-alerts:
+    cron: "-"
   sla:
     alert-cron: "-"
   offers:

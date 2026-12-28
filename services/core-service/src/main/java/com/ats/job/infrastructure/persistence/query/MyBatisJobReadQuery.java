@@ -16,6 +16,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -106,6 +107,16 @@ public class MyBatisJobReadQuery implements JobReadQuery {
     @Override
     public List<String> findLocationsOfPublishedJobs(LocalDate today) {
         return mapper.findLocationsOfPublished(today);
+    }
+
+    @Override
+    public Map<Long, String> findLocations(Collection<Long> jobIds) {
+        Map<Long, String> locations = new HashMap<>();
+        if (!jobIds.isEmpty()) {
+            mapper.findLocations(jobIds).stream().filter(job -> job.getLocation() != null)
+                    .forEach(job -> locations.put(job.getId(), job.getLocation()));
+        }
+        return locations;
     }
 
     @Override

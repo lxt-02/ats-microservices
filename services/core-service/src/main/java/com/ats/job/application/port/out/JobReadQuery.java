@@ -31,6 +31,9 @@ public interface JobReadQuery {
 
     List<String> findLocationsOfPublishedJobs(LocalDate today);
 
+    /** Jobs without a location are missing. */
+    Map<Long, String> findLocations(Collection<Long> jobIds);
+
     Set<Long> findJobIdsAssignedTo(Long userId);
 
     /** One row of a job list. {@code description} is the sanitized HTML. */

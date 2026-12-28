@@ -1,6 +1,7 @@
 package com.ats.notification.application.port.out;
 
 import com.ats.interview.application.contract.BookingEmail;
+import com.ats.job.application.contract.JobAlertEmail;
 import com.ats.matching.application.contract.JobInvitationEmail;
 import com.ats.offer.application.contract.OfferEmail;
 import com.ats.privacy.application.contract.ErasureOrder;
@@ -8,6 +9,7 @@ import com.ats.privacy.application.contract.PrivacyAnswerEmail;
 import com.ats.privacy.application.contract.PrivacyLinkEmail;
 import com.ats.sla.application.contract.SlaAlertEmail;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -32,6 +34,9 @@ public interface EmailContents {
     void privacyAnswerSent(Long requestId);
 
     Optional<JobInvitationEmail> jobInvitation(Long invitationId);
+
+    /** Without jobs: the email that asks to confirm the subscription. */
+    Optional<JobAlertEmail> jobAlert(Long alertId, List<Long> jobIds);
 
     Optional<ErasureOrder> erasure(Long requestId);
 }

@@ -1,6 +1,7 @@
 package com.ats.integration.core;
 
 import com.ats.interview.application.contract.BookingEmail;
+import com.ats.job.application.contract.JobAlertEmail;
 import com.ats.matching.application.contract.JobInvitationEmail;
 import com.ats.notification.application.port.out.EmailContents;
 import com.ats.offer.application.contract.OfferEmail;
@@ -13,8 +14,10 @@ import com.ats.shared.web.InternalApiClient;
 import com.ats.sla.application.contract.SlaAlertEmail;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /** 404 and 409 mean that the record has moved on since the event. */
 @Component
@@ -64,6 +67,12 @@ class HttpEmailContents implements EmailContents {
     @Override
     public Optional<JobInvitationEmail> jobInvitation(Long invitationId) {
         return get(JobInvitationEmail.class, "/internal/job-invitations/{id}/email", invitationId);
+    }
+
+    @Override
+    public Optional<JobAlertEmail> jobAlert(Long alertId, List<Long> jobIds) {
+        return get(JobAlertEmail.class, "/internal/job-alerts/{id}/email?jobIds={jobIds}", alertId,
+                jobIds.stream().map(String::valueOf).collect(Collectors.joining(",")));
     }
 
     @Override

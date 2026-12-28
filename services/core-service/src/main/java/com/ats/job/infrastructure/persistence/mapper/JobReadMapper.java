@@ -41,6 +41,9 @@ public interface JobReadMapper {
 
     List<Long> findDepartmentIdsOfPublished(@Param("today") LocalDate today);
 
+    /** Only id and location. */
+    List<JobItemView> findLocations(@Param("jobIds") Collection<Long> jobIds);
+
     List<String> findLocationsOfPublished(@Param("today") LocalDate today);
 
     List<Long> findJobIdsAssignedTo(@Param("userId") Long userId);
