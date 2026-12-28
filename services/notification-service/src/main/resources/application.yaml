@@ -11,6 +11,11 @@ spring:
   datasource:
     url: ${ATS_DATASOURCE_URL:jdbc:postgresql://localhost:5432/ats_notification}
 
+springdoc:
+  swagger-ui:
+    # core-service has the page for all services
+    enabled: false
+
 server:
   port: ${SERVER_PORT:8083}
 
