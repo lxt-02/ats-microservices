@@ -26,6 +26,11 @@ spring:
       ack-mode: record
 
 ats:
+  files:
+    # NFR-SEC-07: uploaded files are encrypted with it. Without the same key they cannot be read any more: keep a copy.
+    encryption-key: ${ATS_FILE_KEY:dev-only-change-this-ats-file-key-32-chars-min}
+    # NFR-SEC-08: ClamAV scans uploads; blank: no scan
+    clamav-host: ${ATS_CLAMAV_HOST:}
   security:
     jwt:
       # Must be the same in every service: identity signs, all services verify
