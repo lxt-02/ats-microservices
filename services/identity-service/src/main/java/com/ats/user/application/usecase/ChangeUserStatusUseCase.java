@@ -1,5 +1,6 @@
 package com.ats.user.application.usecase;
 
+import com.ats.shared.security.access.AccessGrantsCache;
 import com.ats.user.application.command.ChangeUserStatusCommand;
 import com.ats.user.application.response.UserResponse;
 import com.ats.user.application.service.UserResponses;
@@ -14,10 +15,12 @@ public class ChangeUserStatusUseCase {
 
     private final UserRepository userRepository;
     private final UserLoader userLoader;
+    private final AccessGrantsCache grants;
 
-    public ChangeUserStatusUseCase(UserRepository userRepository, UserLoader userLoader) {
+    public ChangeUserStatusUseCase(UserRepository userRepository, UserLoader userLoader, AccessGrantsCache grants) {
         this.userRepository = userRepository;
         this.userLoader = userLoader;
+        this.grants = grants;
     }
 
     @Transactional
@@ -31,6 +34,8 @@ public class ChangeUserStatusUseCase {
             case INACTIVE -> user.deactivate(actor);
             case LOCKED -> user.lock(actor);
         }
-        return UserResponses.from(userRepository.save(user));
+        User saved = userRepository.save(user);
+        grants.evict(command.id());
+        return UserResponses.from(saved);
     }
 }

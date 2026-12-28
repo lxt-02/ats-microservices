@@ -7,8 +7,8 @@ import com.ats.matching.application.response.RankedApplicationResponse;
 import com.ats.matching.application.usecase.InvitePastCandidatesUseCase;
 import com.ats.matching.application.usecase.ListRankedApplicationsUseCase;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.BaseController;
 import com.ats.shared.web.PageResponse;
@@ -27,7 +27,7 @@ import java.util.Map;
 /** UC-02.22 View Ranked Candidates and UC-02.23 Find Past Candidates for a Job. */
 @RestController
 @RequestMapping("/api/v1/jobs/{jobId}")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+@RequiresPermission(Permissions.MATCHING_VIEW)
 public class MatchingController extends BaseController {
 
     private final ListRankedApplicationsUseCase listRanked;
@@ -50,6 +50,7 @@ public class MatchingController extends BaseController {
     }
 
     @PostMapping("/past-candidates/invitations")
+    @RequiresPermission(Permissions.JOB_INVITATION_SEND)
     public ResponseEntity<ApiResponse<Map<String, Integer>>> invite(@PathVariable Long jobId,
                                                                     @Valid @RequestBody InviteCandidatesRequest request,
                                                                     CurrentUser user) {

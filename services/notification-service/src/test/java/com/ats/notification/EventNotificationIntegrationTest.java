@@ -37,6 +37,10 @@ import com.ats.privacy.application.event.PrivacyRequestFinishedEvent;
 import com.ats.shared.messaging.EventConsumer;
 import com.ats.shared.messaging.EventMessage;
 import com.ats.shared.messaging.IntegrationEvent;
+import com.ats.shared.security.access.AccessGrants;
+import com.ats.shared.security.access.AccessGrantsCache;
+import com.ats.shared.security.access.AccessGrantsLoader;
+import com.ats.shared.security.access.Permissions;
 import com.ats.shared.security.jwt.JwtVerifier;
 import com.ats.sla.application.contract.SlaAlertEmail;
 import com.ats.sla.application.event.SlaAlertRaisedEvent;
@@ -64,6 +68,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
@@ -105,6 +110,10 @@ class EventNotificationIntegrationTest {
     private EmailContents contents;
     @MockitoBean
     private EmailGateway gateway;
+    @MockitoBean
+    private AccessGrantsCache grantsCache;
+    @MockitoBean
+    private AccessGrantsLoader grants;
 
     @Autowired
     private EventConsumer consumer;
@@ -133,6 +142,8 @@ class EventNotificationIntegrationTest {
             }
             return sent.add(call.getArgument(0));
         }).when(gateway).send(any());
+        when(grants.load(any())).thenReturn(Optional.of(new AccessGrants(Set.of("RECRUITER"),
+                Set.of(Permissions.NOTIFICATION_VIEW))));
         application("CV_SCREENING");
         interview("SCHEDULED", START);
         when(jobs.findById(JOB)).thenReturn(Optional.of(new JobInfo(JOB, "Backend", 1L, "PUBLISHED", RECRUITER,

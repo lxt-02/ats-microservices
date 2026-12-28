@@ -8,7 +8,7 @@ service riêng bằng cách thay bean cài đặt interface đó bằng HTTP cli
 Các service nói chuyện với nhau qua API nội bộ (`/internal/**`) và sự kiện trên Kafka, xem
 [Giao tiếp giữa các service](#giao-tiếp-giữa-các-service).
 
-Stack: Java 21, Spring Boot 4.1, MyBatis, Flyway, PostgreSQL, Kafka, Nginx (gateway).
+Stack: Java 21, Spring Boot 4.1, MyBatis, Flyway, PostgreSQL, Kafka, Redis, Spring Security, Nginx (gateway).
 
 ## Cấu trúc
 
@@ -17,7 +17,7 @@ applicant-tracking-system/
 ├── pom.xml                    # parent (packaging pom), khai báo các module
 ├── libs/
 │   ├── ats-common/            # com.ats.shared: exception, ApiResponse, GlobalExceptionHandler, CurrentUser,
-│   │                          # @RequiresRole, MyBatis type handler, clock, async; ats-common.yaml (cấu hình chung)
+│   │                          # @RequiresPermission, MyBatis type handler, clock, async; ats-common.yaml (cấu hình chung)
 │   └── ats-contracts/         # thứ các service công bố cho nhau: interface contract + DTO + event
 │                              #   JobDirectory, SkillCatalog (job) · ApplicationDirectory (candidate)
 │                              #   InterviewDirectory (interview) · DepartmentDirectory, UserAccountContract (identity)
@@ -55,14 +55,14 @@ Mỗi service vẫn chia 4 tầng `api → application → domain ← infrastruc
 # build + test toàn bộ
 mvn clean install
 
-# toàn bộ hệ thống: PostgreSQL (tự tạo 3 database), Kafka, 3 service, gateway, Mailpit
+# toàn bộ hệ thống: PostgreSQL (tự tạo 3 database), Kafka, Redis, 3 service, gateway, Mailpit
 docker compose up -d --build
 
 # thêm Prometheus (:9090) và Grafana (:3001, admin/admin)
 docker compose --profile monitoring up -d --build
 
-# chạy 1 service từ IDE / Maven (cần PostgreSQL ở localhost:5432 và Kafka ở localhost:9092)
-docker compose up -d db kafka mailpit
+# chạy 1 service từ IDE / Maven (cần PostgreSQL ở localhost:5432, Kafka ở localhost:9092 và Redis ở localhost:6379)
+docker compose up -d db kafka redis mailpit
 mvn -pl services/identity-service spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
@@ -110,11 +110,22 @@ Mailpit. Chạy service từ IDE thì mặc định không gửi email (chỉ gh
 ## Xác thực
 
 `identity-service` phát access token (JWT HS256, `ATS_JWT_SECRET`) và refresh token.
-`auth.infrastructure.security.JwtAuthenticationFilter` kiểm tra `Authorization: Bearer <token>` cho mọi `/api/**`
-trừ `ats.security.public-paths`. Token hợp lệ thành `CurrentUser`; controller nhận `CurrentUser` làm tham số.
+Spring Security (`shared.security.SecurityConfiguration`) chạy `JwtAuthenticationFilter` cho mọi `/api/**` trừ
+`ats.security.public-paths`. Token chỉ cho biết người gọi là ai; vai trò và quyền được đọc lại ở mỗi request, nên role ghi
+trong token không còn được dùng để phân quyền. Controller nhận `CurrentUser` làm tham số.
+
+Quyền của tài khoản:
+- Bảng `permissions` và `role_permissions` trong `ats_identity` (migration `V017`) là nguồn duy nhất.
+- Mỗi service đọc Redis `ats:auth:grants:{userId}`. Chưa có thì `identity-service` đọc database, service khác gọi
+  `/internal/users/{id}/grants`, rồi lưu vào Redis trong `ATS_GRANTS_TTL` (10 phút).
+- Đổi role, đổi trạng thái, xoá tài khoản sẽ xoá cache, nên có hiệu lực từ request kế tiếp ở cả 3 service. Tài khoản không
+  còn `ACTIVE` nhận 401 dù token chưa hết hạn. Sửa thẳng `role_permissions` trong database thì chờ tối đa `ATS_GRANTS_TTL`.
+- Redis hỏng: `/api/**` cần đăng nhập trả 503; các đường dẫn public vẫn chạy.
 
 Phân quyền 2 lớp:
-- Theo màn hình: `@RequiresRole` trên controller (theo bảng Screen Authorization của SRS) → 403.
+- Theo màn hình: `@RequiresPermission(Permissions.X)` trên controller (theo bảng Screen Authorization của SRS) → 403.
+  Endpoint không public mà thiếu annotation thì service không khởi động. Quyền mới: thêm hằng số vào `Permissions` và thêm
+  migration ở `identity-service`.
 - Theo dữ liệu, trong use case: recruiter chỉ thấy/sửa job được giao và ứng viên của các job đó hoặc do mình import
   (BRULE-01); hiring manager chỉ duyệt job mình phụ trách (BRULE-05/11); admin thấy tất cả.
 
@@ -420,7 +431,7 @@ DRAFT → PENDING_APPROVAL → APPROVED → SENT → ACCEPTED / DECLINED / EXPIR
 | `AccessDeniedException` | 403 |
 | `ResourceNotFoundException`, sai đường dẫn | 404 |
 | `ConflictException`, `BusinessRuleException`, `RuleViolationException(invalidInput=false)` | 409 |
-| Google không phản hồi | 503 |
+| Google không phản hồi, Redis không phản hồi | 503 |
 
 ## Test
 
@@ -429,12 +440,15 @@ mvn test
 ```
 
 Mỗi service có unit test của mình và chạy trên H2 chế độ PostgreSQL.
-- `identity-service`: `ApiIntegrationTest` (filter, controller, MyBatis, Flyway qua HTTP), `IdentityServiceContextTest`.
+- `identity-service`: `ApiIntegrationTest` (filter, controller, MyBatis, Flyway qua HTTP), `IdentityServiceContextTest`,
+  `AccessGrantsIntegrationTest` (đổi role, khoá, xoá tài khoản với cùng một token).
+- `ats-common`: `RedisAccessGrantsCacheTest`, cần Redis thật: đặt biến `ATS_TEST_REDIS_PORT=6379` (không có thì 3 test bị bỏ qua).
 
 - `notification-service`: `EventNotificationIntegrationTest` (mọi loại event tới email và thông báo, file .ics, gửi lại với link mới,
   xoá dữ liệu ứng viên).
 - `tests/system-tests` (`RecruitmentSystemTest`): từ nộp đơn đến nhận offer và xoá dữ liệu cá nhân, đọc email từ Mailpit. Chạy
-  khi docker compose đang chạy: `mvn -Psystem-tests verify -pl tests/system-tests`
+  khi docker compose đang chạy: `mvn -Psystem-tests verify -pl tests/system-tests`. Cần một tài khoản Admin có
+  thật: đặt `ATS_FIRST_ADMIN_EMAIL` khi database còn trống (id 1), hoặc chỉ id khác bằng `ATS_ADMIN_ID`
 
 - `JobOpeningsIntegrationTest` (core-service): giới hạn chỗ tuyển, 20 offer cùng gửi cho chỗ cuối, sửa
   job trên bản cũ.

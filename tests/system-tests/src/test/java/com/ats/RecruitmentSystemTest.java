@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import static com.ats.support.AtsClient.ADMIN_ID;
 import static com.ats.support.AtsClient.call;
 import static com.ats.support.AtsClient.email;
 import static com.ats.support.AtsClient.eventually;
@@ -43,7 +44,7 @@ class RecruitmentSystemTest {
 
     @BeforeAll
     static void staff() throws Exception {
-        admin = token(1, "ADMIN");
+        admin = token(ADMIN_ID, "ADMIN");
         departmentId = call("POST", "/api/v1/departments", admin, "{\"name\":\"Engineering " + RUN + "\"}").path("id")
                 .asLong();
         recruiter = token(user("Rita Recruiter", RECRUITER_EMAIL, "RECRUITER"), "RECRUITER");

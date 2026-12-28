@@ -1,8 +1,8 @@
 package com.ats.sla.api.controller;
 
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.BaseController;
 import com.ats.shared.web.PageResponse;
@@ -19,7 +19,7 @@ import java.util.List;
 /** UC-02.24 Monitor Overdue Applications. */
 @RestController
 @RequestMapping("/api/v1/overdue-applications")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+@RequiresPermission(Permissions.OVERDUE_APPLICATION_VIEW)
 public class OverdueApplicationsController extends BaseController {
 
     private final QueryStageClocksUseCase useCase;

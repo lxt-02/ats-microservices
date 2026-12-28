@@ -1,6 +1,8 @@
 package com.ats.user.api.controller;
 
 import com.ats.shared.exception.ResourceNotFoundException;
+import com.ats.shared.security.access.AccessGrants;
+import com.ats.shared.security.access.AccessGrantsLoader;
 import com.ats.user.application.contract.UserAccountContract;
 import com.ats.user.application.response.UserResponse;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,9 +19,11 @@ import java.util.List;
 public class InternalUserController {
 
     private final UserAccountContract userAccounts;
+    private final AccessGrantsLoader accessGrants;
 
-    public InternalUserController(UserAccountContract userAccounts) {
+    public InternalUserController(UserAccountContract userAccounts, AccessGrantsLoader accessGrants) {
         this.userAccounts = userAccounts;
+        this.accessGrants = accessGrants;
     }
 
     /** Active accounts with this role. */
@@ -31,5 +35,11 @@ public class InternalUserController {
     @GetMapping("/{id}")
     public UserResponse findById(@PathVariable Long id) {
         return userAccounts.findById(id).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+    }
+
+    /** What the account may do; 404 when it is unknown or not active. */
+    @GetMapping("/{id}/grants")
+    public AccessGrants findGrants(@PathVariable Long id) {
+        return accessGrants.load(id).orElseThrow(() -> new ResourceNotFoundException("No active user"));
     }
 }

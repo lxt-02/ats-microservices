@@ -7,8 +7,8 @@ import com.ats.reporting.application.usecase.RecruitmentReportUseCase;
 import com.ats.reporting.application.usecase.RecruitmentReportUseCase.Format;
 import com.ats.reporting.application.usecase.RecruitmentReportUseCase.GroupBy;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
@@ -30,7 +30,7 @@ import java.time.LocalDate;
  */
 @RestController
 @RequestMapping("/api/v1/reports")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+@RequiresPermission(Permissions.REPORT_VIEW)
 public class ReportController {
 
     private static final int OK = HttpStatus.OK.value();

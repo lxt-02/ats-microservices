@@ -1,5 +1,7 @@
 package com.ats.integration.identity;
 
+import com.ats.shared.security.access.AccessGrants;
+import com.ats.shared.security.access.AccessGrantsLoader;
 import com.ats.shared.web.InternalApiClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -26,5 +28,10 @@ public class IdentityClientConfiguration {
     @Bean
     HttpUserAccountClient userAccountContract(InternalApiClient identityApi) {
         return new HttpUserAccountClient(identityApi);
+    }
+
+    @Bean
+    AccessGrantsLoader accessGrantsLoader(InternalApiClient identityApi) {
+        return userId -> identityApi.find(AccessGrants.class, "/internal/users/{id}/grants", userId);
     }
 }

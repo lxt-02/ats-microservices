@@ -7,8 +7,8 @@ import com.ats.job.application.usecase.ChangeSkillNamesUseCase;
 import com.ats.job.application.usecase.CreateSkillUseCase;
 import com.ats.job.application.usecase.ListSkillsUseCase;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.BaseController;
 import jakarta.validation.Valid;
@@ -41,20 +41,20 @@ public class SkillController extends BaseController {
     }
 
     @GetMapping
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+    @RequiresPermission(Permissions.SKILL_VIEW)
     public ApiResponse<List<SkillResponse>> list(@RequestParam(required = false) String keyword) {
         return ok(listSkillsUseCase.execute(keyword));
     }
 
     @PostMapping
-    @RequiresRole(Roles.ADMIN)
+    @RequiresPermission(Permissions.SKILL_MANAGE)
     public ResponseEntity<ApiResponse<SkillResponse>> create(@Valid @RequestBody CreateSkillRequest request,
                                                              CurrentUser user) {
         return created(createSkillUseCase.execute(request.toCommand(), user.actor()));
     }
 
     @PutMapping("/{id}/alternative-names")
-    @RequiresRole(Roles.ADMIN)
+    @RequiresPermission(Permissions.SKILL_MANAGE)
     public ApiResponse<SkillResponse> changeNames(@PathVariable Long id,
                                                   @Valid @RequestBody SkillNamesRequest request) {
         return ok(changeSkillNamesUseCase.execute(id, request.names()));

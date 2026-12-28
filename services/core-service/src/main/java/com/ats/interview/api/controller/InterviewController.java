@@ -10,8 +10,8 @@ import com.ats.interview.application.usecase.ImportInterviewNotesUseCase;
 import com.ats.interview.application.usecase.QueryInterviewsUseCase;
 import com.ats.interview.application.usecase.ScheduleInterviewsUseCase;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.PageResponse;
 import jakarta.validation.Valid;
@@ -36,7 +36,7 @@ import java.util.List;
 /** Interview management (UC-02.11 – UC-02.13, UC-02.15). */
 @RestController
 @RequestMapping("/api/v1/interviews")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+@RequiresPermission(Permissions.INTERVIEW_VIEW)
 public class InterviewController {
 
     private static final int OK = HttpStatus.OK.value();
@@ -71,7 +71,7 @@ public class InterviewController {
     /** UC-02.11 / UC-02.15, one or many candidates; invitations are emailed. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+    @RequiresPermission(Permissions.INTERVIEW_MANAGE)
     public ApiResponse<List<InterviewResponse>> schedule(@Valid @RequestBody ScheduleInterviewsRequest request,
                                                          CurrentUser user) {
         return ApiResponse.success(HttpStatus.CREATED.value(), "Interview scheduled. Invitations are being sent.",
@@ -79,7 +79,7 @@ public class InterviewController {
     }
 
     @PutMapping("/{id}")
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+    @RequiresPermission(Permissions.INTERVIEW_MANAGE)
     public ApiResponse<InterviewResponse> reschedule(@PathVariable Long id,
                                                      @Valid @RequestBody RescheduleInterviewRequest request,
                                                      CurrentUser user) {
@@ -87,7 +87,7 @@ public class InterviewController {
     }
 
     @PostMapping("/{id}/cancel")
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+    @RequiresPermission(Permissions.INTERVIEW_MANAGE)
     public ApiResponse<InterviewResponse> cancel(@PathVariable Long id,
                                                  @Valid @RequestBody(required = false) CancelInterviewRequest request,
                                                  CurrentUser user) {
@@ -97,7 +97,7 @@ public class InterviewController {
 
     /** UC-02.12: form field {@code file}, the completed Interview Notes (.xlsx). */
     @PostMapping(path = "/{id}/notes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+    @RequiresPermission(Permissions.INTERVIEW_MANAGE)
     public ApiResponse<InterviewResponse> importNotes(@PathVariable Long id, @RequestPart("file") MultipartFile file,
                                                       CurrentUser user) {
         return ApiResponse.success(OK, "Interview results imported.",

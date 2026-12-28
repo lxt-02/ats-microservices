@@ -10,6 +10,16 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration,classpath:db/{vendor}
+  autoconfigure:
+    # Users sign in at identity-service; without this Spring Security creates one with a random password
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  data:
+    redis:
+      host: ${ATS_REDIS_HOST:localhost}
+      port: ${ATS_REDIS_PORT:6379}
+      password: ${ATS_REDIS_PASSWORD:dev-only-redis-password}
+      connect-timeout: 2s
+      timeout: 2s
   kafka:
     bootstrap-servers: ${ATS_KAFKA_SERVERS:localhost:9092}
     producer:
@@ -32,6 +42,9 @@ ats:
     # NFR-SEC-08: ClamAV scans uploads; blank: no scan
     clamav-host: ${ATS_CLAMAV_HOST:}
   security:
+    # How long Redis keeps the permissions of an account. A changed role or status removes them at once; this is the
+    # longest that a change made directly in the database (role_permissions) can take.
+    grants-ttl: ${ATS_GRANTS_TTL:10m}
     jwt:
       # Must be the same in every service: identity signs, all services verify
       secret: ${ATS_JWT_SECRET:dev-only-change-this-ats-jwt-secret-32-chars-minimum}

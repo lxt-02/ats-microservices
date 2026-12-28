@@ -12,8 +12,8 @@ import com.ats.interview.application.usecase.ManageInterviewSlotsUseCase;
 import com.ats.interview.domain.enums.InterviewRound;
 import com.ats.interview.domain.enums.SlotStatus;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.BaseController;
 import jakarta.validation.Valid;
@@ -31,7 +31,7 @@ import java.util.List;
 /** UC-02.21 Publish Interview Slots and invite candidates to choose one. */
 @RestController
 @RequestMapping("/api/v1")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+@RequiresPermission(Permissions.INTERVIEW_MANAGE)
 public class InterviewSlotController extends BaseController {
 
     private final ManageInterviewSlotsUseCase slots;

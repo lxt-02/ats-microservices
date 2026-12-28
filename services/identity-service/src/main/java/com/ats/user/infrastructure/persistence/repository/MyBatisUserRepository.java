@@ -63,7 +63,7 @@ public class MyBatisUserRepository implements UserRepository {
     }
 
     @Override
-    public void eraseCandidates(Email email) {
+    public List<Long> eraseCandidates(Email email) {
         List<Long> ids = mapper.findCandidateIds(email.value());
         if (!ids.isEmpty()) {
             mapper.unlinkRefreshTokens(ids);
@@ -72,5 +72,6 @@ public class MyBatisUserRepository implements UserRepository {
             mapper.deleteLockouts(ids);
             mapper.deleteUsers(ids);
         }
+        return ids;
     }
 }

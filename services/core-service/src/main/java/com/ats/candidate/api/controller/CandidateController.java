@@ -17,8 +17,8 @@ import com.ats.candidate.application.usecase.ReparseCvUseCase;
 import com.ats.candidate.application.usecase.SearchCandidatesUseCase;
 import com.ats.candidate.application.usecase.UpdateCandidateProfileUseCase;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.PageResponse;
 import jakarta.validation.Valid;
@@ -44,7 +44,7 @@ import java.util.List;
 /** Candidate Database (internal portal). Data isolation (BRULE-01) is applied in the use cases. */
 @RestController
 @RequestMapping("/api/v1/candidates")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+@RequiresPermission(Permissions.CANDIDATE_MANAGE)
 public class CandidateController {
 
     private static final int OK = HttpStatus.OK.value();
@@ -71,6 +71,7 @@ public class CandidateController {
 
     /** UC-02.5. An empty page means "No matches found". */
     @GetMapping
+    @RequiresPermission(Permissions.CANDIDATE_SEARCH)
     public ApiResponse<PageResponse<CandidateListItemResponse>> search(@Valid SearchCandidateRequest request,
                                                                        CurrentUser user) {
         return ApiResponse.success(OK, searchCandidatesUseCase.execute(request.toQuery(), user));
@@ -78,7 +79,7 @@ public class CandidateController {
 
     /** UC-02.6 (recruiter) / UC-03.2 (hiring manager). */
     @GetMapping("/{id}")
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+    @RequiresPermission(Permissions.CANDIDATE_VIEW)
     public ApiResponse<CandidateProfileResponse> get(@PathVariable Long id, CurrentUser user) {
         return ApiResponse.success(OK, getCandidateProfileUseCase.execute(id, user));
     }
@@ -104,7 +105,7 @@ public class CandidateController {
     }
 
     @GetMapping("/{id}/cvs/{cvId}/file")
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+    @RequiresPermission(Permissions.CANDIDATE_VIEW)
     public ResponseEntity<byte[]> download(@PathVariable Long id, @PathVariable Long cvId, CurrentUser user) {
         CvDownload file = downloadCvUseCase.execute(id, cvId, user);
         return CvFileResponses.attachment(file);
@@ -112,7 +113,7 @@ public class CandidateController {
 
     /** NFR-SEC-08: an address that works for 15 minutes without signing in. */
     @PostMapping("/{id}/cvs/{cvId}/link")
-    @RequiresRole({Roles.ADMIN, Roles.RECRUITER, Roles.HIRING_MANAGER})
+    @RequiresPermission(Permissions.CANDIDATE_VIEW)
     public ApiResponse<CvLinkResponse> link(@PathVariable Long id, @PathVariable Long cvId, CurrentUser user) {
         CvLinks.Link link = downloadCvUseCase.createLink(id, cvId, user);
         return ApiResponse.success(HttpStatus.OK.value(),

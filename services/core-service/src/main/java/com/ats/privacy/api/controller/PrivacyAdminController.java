@@ -10,8 +10,8 @@ import com.ats.privacy.application.usecase.ManagePrivacySettingsUseCase;
 import com.ats.privacy.domain.valueobject.PrivacyNotice;
 import com.ats.privacy.domain.valueobject.PrivacySettings;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.BaseController;
 import com.ats.shared.web.PageResponse;
@@ -30,7 +30,7 @@ import java.util.List;
 /** UC-04.9 Manage Data Retention and Requests. */
 @RestController
 @RequestMapping("/api/v1/privacy")
-@RequiresRole(Roles.ADMIN)
+@RequiresPermission(Permissions.PRIVACY_MANAGE)
 public class PrivacyAdminController extends BaseController {
 
     private final ManagePrivacyRequestsUseCase requests;

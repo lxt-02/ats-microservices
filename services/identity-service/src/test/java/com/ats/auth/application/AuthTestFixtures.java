@@ -94,7 +94,7 @@ final class AuthTestFixtures {
         }
 
         @Override
-        public void eraseCandidates(Email email) {
+        public List<Long> eraseCandidates(Email email) {
             throw new UnsupportedOperationException();
         }
 

@@ -8,8 +8,8 @@ import com.ats.auth.api.request.VerifyEmailRequest;
 import com.ats.auth.application.response.LoginResponse;
 import com.ats.auth.application.usecase.CandidateAccountUseCase;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.user.application.response.UserResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -69,7 +69,7 @@ public class CandidateAccountController {
 
     /** Signed-in candidate asks for a new verification link. */
     @PostMapping("/me/email-verification")
-    @RequiresRole(Roles.CANDIDATE)
+    @RequiresPermission(Permissions.EMAIL_VERIFICATION_RESEND)
     public ResponseEntity<ApiResponse<Void>> resendVerification(CurrentUser user) {
         useCase.resendVerification(user);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(HttpStatus.ACCEPTED.value(),

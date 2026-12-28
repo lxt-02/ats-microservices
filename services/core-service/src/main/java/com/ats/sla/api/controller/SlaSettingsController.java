@@ -1,8 +1,8 @@
 package com.ats.sla.api.controller;
 
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.BaseController;
 import com.ats.sla.api.request.SlaSettingsRequest;
@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** UC-04.8 Configure Stage Time Limits. */
 @RestController
 @RequestMapping("/api/v1/stage-time-limits")
-@RequiresRole(Roles.ADMIN)
+@RequiresPermission(Permissions.STAGE_TIME_LIMIT_MANAGE)
 public class SlaSettingsController extends BaseController {
 
     private final ManageSlaSettingsUseCase useCase;

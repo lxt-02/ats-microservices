@@ -12,8 +12,8 @@ import com.ats.offer.application.usecase.ManageOfferUseCase;
 import com.ats.offer.application.usecase.QueryOffersUseCase;
 import com.ats.offer.domain.valueobject.RequiredApproval;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import com.ats.shared.web.BaseController;
 import jakarta.validation.Valid;
@@ -31,7 +31,7 @@ import java.util.List;
 /** Offers (UC-02.19, UC-02.20) and their approval in the portal (UC-03.8). */
 @RestController
 @RequestMapping("/api/v1")
-@RequiresRole(Roles.RECRUITER)
+@RequiresPermission(Permissions.OFFER_MANAGE)
 public class OfferController extends BaseController {
 
     private final DraftOfferUseCase draftOffer;
@@ -48,7 +48,7 @@ public class OfferController extends BaseController {
     }
 
     @GetMapping("/applications/{applicationId}/offers")
-    @RequiresRole({Roles.RECRUITER, Roles.HIRING_MANAGER})
+    @RequiresPermission(Permissions.OFFER_VIEW)
     public ApiResponse<List<OfferResponse>> versions(@PathVariable Long applicationId, CurrentUser user) {
         return ok(queryOffers.ofApplication(applicationId, user));
     }
@@ -75,7 +75,7 @@ public class OfferController extends BaseController {
     }
 
     @GetMapping("/offers/{id}")
-    @RequiresRole({Roles.RECRUITER, Roles.HIRING_MANAGER})
+    @RequiresPermission(Permissions.OFFER_VIEW)
     public ApiResponse<OfferResponse> get(@PathVariable Long id, CurrentUser user) {
         return ok(queryOffers.get(id, user));
     }
@@ -114,13 +114,13 @@ public class OfferController extends BaseController {
     }
 
     @GetMapping("/offers/pending-approvals")
-    @RequiresRole(Roles.HIRING_MANAGER)
+    @RequiresPermission(Permissions.OFFER_APPROVE)
     public ApiResponse<List<OfferResponse>> pendingApprovals(CurrentUser user) {
         return ok(queryOffers.waitingFor(user));
     }
 
     @PostMapping("/offers/{id}/decision")
-    @RequiresRole(Roles.HIRING_MANAGER)
+    @RequiresPermission(Permissions.OFFER_APPROVE)
     public ApiResponse<OfferResponse> decide(@PathVariable Long id, @Valid @RequestBody OfferDecisionRequest request,
                                              CurrentUser user) {
         return ok(decideOffer.decide(id, request.approve(), request.comment(), user));

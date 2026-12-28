@@ -7,8 +7,8 @@ import com.ats.notification.application.response.BatchEmailResponse;
 import com.ats.notification.application.usecase.HiringManagerEmailActionUseCase;
 import com.ats.notification.application.usecase.SendCandidateEmailsUseCase;
 import com.ats.shared.security.CurrentUser;
-import com.ats.shared.security.RequiresRole;
-import com.ats.shared.security.Roles;
+import com.ats.shared.security.access.Permissions;
+import com.ats.shared.security.access.RequiresPermission;
 import com.ats.shared.web.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -23,7 +23,7 @@ import java.util.Map;
 /** Emails the recruiter triggers: interview results (UC-02.14), decisions (UC-02.17), HM profile share (UC-03.1). */
 @RestController
 @RequestMapping("/api/v1/notifications")
-@RequiresRole({Roles.ADMIN, Roles.RECRUITER})
+@RequiresPermission(Permissions.CANDIDATE_EMAIL_SEND)
 public class NotificationController {
 
     private static final int ACCEPTED = HttpStatus.ACCEPTED.value();
