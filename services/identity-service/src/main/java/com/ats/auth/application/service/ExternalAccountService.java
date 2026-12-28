@@ -2,6 +2,7 @@ package com.ats.auth.application.service;
 
 import com.ats.auth.application.response.LoginResponse;
 import com.ats.shared.exception.AuthenticationFailedException;
+import com.ats.shared.security.Roles;
 import com.ats.user.application.contract.UserAccountContract;
 import com.ats.user.application.response.UserResponse;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,6 +17,9 @@ import java.util.Optional;
  */
 @Service
 public class ExternalAccountService {
+
+    /** Google Workspace may be the identity provider of the company; other social accounts are for candidates. */
+    private static final String COMPANY_PROVIDER = "GOOGLE";
 
     private final UserAccountContract userAccounts;
     private final AuthSessionService authSessionService;
@@ -40,6 +44,9 @@ public class ExternalAccountService {
             // A pre-provisioned account (same email, no password) is linked on first login; the provider has
             // verified the email at this point.
             AuthSessionService.ensureActive(userWithSameEmail.get());
+            if (!Roles.CANDIDATE.equals(userWithSameEmail.get().role()) && !COMPANY_PROVIDER.equals(provider)) {
+                throw new AuthenticationFailedException("Please sign in with your company account");
+            }
             return open(userAccounts.linkExternalIdentity(userWithSameEmail.get().id(), provider, subject, actor),
                     false);
         }

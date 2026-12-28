@@ -14,12 +14,18 @@ ats:
     url: ${ATS_CORE_URL:http://localhost:8082}
   notification:
     url: ${ATS_NOTIFICATION_URL:http://localhost:8083}
+  # Gets an admin account when the system has none
+  first-admin-email: ${ATS_FIRST_ADMIN_EMAIL:}
+  sso:
+    # The page of the portal that finishes a company sign-in, unless a configuration names another one
+    redirect-uri: ${ATS_SSO_REDIRECT_URI:${ATS_PORTAL_URL:http://localhost:3000}/auth/sso/callback}
   security:
     # /api/** paths reachable without an access token (prefix match)
     public-paths:
       - /api/v1/auth/google/
       - /api/v1/auth/refresh
       - /api/v1/auth/logout
+      - /api/v1/auth/sso/
       - /api/v1/auth/linkedin/
       - /api/v1/auth/register
       - /api/v1/auth/login
@@ -31,6 +37,8 @@ ats:
       issuer: ${ATS_JWT_ISSUER:ats-auth-service}
       access-token-ttl-seconds: ${ATS_ACCESS_TOKEN_TTL_SECONDS:900}
       refresh-token-ttl-seconds: ${ATS_REFRESH_TOKEN_TTL_SECONDS:604800}
+      # NFR-SEC-01: staff are signed out after 30 minutes without activity
+      staff-refresh-token-ttl-seconds: ${ATS_STAFF_REFRESH_TOKEN_TTL_SECONDS:1800}
     password:
       # NFR-SEC-02: BCrypt cost factor (min 12)
       bcrypt-strength: ${ATS_BCRYPT_STRENGTH:12}

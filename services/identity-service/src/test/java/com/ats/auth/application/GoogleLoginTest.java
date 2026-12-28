@@ -40,7 +40,7 @@ class GoogleLoginTest {
 
     private GoogleAccountService accounts(boolean autoRegister) {
         AuthSessionService sessions = new AuthSessionService(new InMemoryRefreshTokenRepository(),
-                new FakeAccessTokenIssuer(), 3600, Clock.systemUTC());
+                new FakeAccessTokenIssuer(), 3600, 1800, Clock.systemUTC());
         return new GoogleAccountService(new ExternalAccountService(AuthTestFixtures.userAccounts(users), sessions,
                 autoRegister));
     }

@@ -29,7 +29,7 @@ class AuthSessionTest {
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private final InMemoryRefreshTokenRepository tokens = new InMemoryRefreshTokenRepository();
     private final Clock clock = Clock.systemUTC();
-    private final AuthSessionService sessions = new AuthSessionService(tokens, new FakeAccessTokenIssuer(), 3600,
+    private final AuthSessionService sessions = new AuthSessionService(tokens, new FakeAccessTokenIssuer(), 3600, 1800,
             clock);
     private final RefreshSessionUseCase refresh = new RefreshSessionUseCase(tokens,
             AuthTestFixtures.userAccounts(users), sessions, clock);

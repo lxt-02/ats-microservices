@@ -8,10 +8,12 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 public class SsoConfiguration {
 
     private static final Set<String> DEFAULT_SCOPES = Set.of("openid", "profile", "email");
+    private static final Pattern SECRET_NAME = Pattern.compile("ATS_SSO_[A-Z0-9_]{1,100}");
 
     private final Long id;
     private final SsoProviderType providerType;
@@ -38,7 +40,7 @@ public class SsoConfiguration {
         this.id = id;
         this.providerType = Objects.requireNonNull(providerType, "SSO provider type is required");
         this.clientId = requireText(clientId, "Client id is required");
-        this.clientSecretRef = normalizeNullable(clientSecretRef);
+        this.clientSecretRef = clientSecretRef;
         this.issuerUri = requireText(issuerUri, "Issuer URI is required");
         this.redirectUri = normalizeNullable(redirectUri);
         this.scopes = normalizeScopes(scopes);
@@ -49,20 +51,13 @@ public class SsoConfiguration {
         this.updatedBy = normalizeNullable(updatedBy);
         this.deleted = deleted;
         this.deletedAt = deletedAt;
-        validateProviderConfiguration();
     }
 
-    public static SsoConfiguration createKeycloak(String clientId, String clientSecretRef, String issuerUri,
-                                                  String redirectUri, Set<String> scopes, String createdBy) {
+    public static SsoConfiguration create(SsoProviderType providerType, String clientId, String clientSecretRef,
+                                          String issuerUri, String redirectUri, Set<String> scopes,
+                                          String createdBy) {
         Instant now = Instant.now();
-        return new SsoConfiguration(null, SsoProviderType.KEYCLOAK, clientId, clientSecretRef, issuerUri,
-                redirectUri, scopes, true, now, now, createdBy, createdBy, false, null);
-    }
-
-    public static SsoConfiguration createGoogle(String clientId, String clientSecretRef, String issuerUri,
-                                                String redirectUri, Set<String> scopes, String createdBy) {
-        Instant now = Instant.now();
-        return new SsoConfiguration(null, SsoProviderType.GOOGLE, clientId, clientSecretRef, issuerUri,
+        return new SsoConfiguration(null, providerType, clientId, secretName(clientSecretRef), issuer(issuerUri),
                 redirectUri, scopes, true, now, now, createdBy, createdBy, false, null);
     }
 
@@ -78,14 +73,13 @@ public class SsoConfiguration {
     public void updateClient(String clientId, String clientSecretRef, String updatedBy) {
         ensureNotDeleted();
         this.clientId = requireText(clientId, "Client id is required");
-        this.clientSecretRef = normalizeNullable(clientSecretRef);
+        this.clientSecretRef = secretName(clientSecretRef);
         markUpdated(updatedBy);
     }
 
     public void updateIssuer(String issuerUri, String updatedBy) {
         ensureNotDeleted();
-        this.issuerUri = requireText(issuerUri, "Issuer URI is required");
-        validateProviderConfiguration();
+        this.issuerUri = issuer(issuerUri);
         markUpdated(updatedBy);
     }
 
@@ -123,12 +117,6 @@ public class SsoConfiguration {
         }
     }
 
-    private void validateProviderConfiguration() {
-        if (providerType != SsoProviderType.KEYCLOAK && providerType != SsoProviderType.GOOGLE) {
-            throw SsoConfigurationRuleViolation.unsupportedProvider();
-        }
-    }
-
     private void markUpdated(String updatedBy) {
         this.updatedAt = Instant.now();
         this.updatedBy = normalizeNullable(updatedBy);
@@ -141,6 +129,27 @@ public class SsoConfiguration {
         return value.trim();
     }
 
+    /**
+     * Secrets are never stored here (NFR-SEC-07), only the name of the environment variable that has them. The prefix
+     * keeps other secrets of the system from being sent to an identity provider.
+     */
+    private static String secretName(String value) {
+        String name = normalizeNullable(value);
+        if (name != null && !SECRET_NAME.matcher(name).matches()) {
+            throw SsoConfigurationRuleViolation.invalidSecretName();
+        }
+        return name;
+    }
+
+    /** Tokens and secrets are only sent over TLS, except to an identity provider on the same machine. */
+    private static String issuer(String value) {
+        String issuer = requireText(value, "Issuer URI is required").replaceAll("/+$", "");
+        if (!issuer.startsWith("https://") && !issuer.matches("http://(localhost|127\\.0\\.0\\.1)(:\\d+)?(/.*)?")) {
+            throw SsoConfigurationRuleViolation.insecureIssuer();
+        }
+        return issuer;
+    }
+
     private static String normalizeNullable(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
@@ -150,14 +159,15 @@ public class SsoConfiguration {
             return DEFAULT_SCOPES;
         }
 
-        Set<String> normalized = new LinkedHashSet<>();
+        // Without it a provider does not return an ID token
+        Set<String> normalized = new LinkedHashSet<>(Set.of("openid"));
         for (String value : values) {
             if (value != null && !value.isBlank()) {
                 normalized.add(value.trim());
             }
         }
 
-        return normalized.isEmpty() ? DEFAULT_SCOPES : Collections.unmodifiableSet(normalized);
+        return Collections.unmodifiableSet(normalized);
     }
 
     public Long getId() {

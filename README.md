@@ -306,6 +306,21 @@ DRAFT → PENDING_APPROVAL → APPROVED → SENT → ACCEPTED / DECLINED / EXPIR
 - notification-service và identity-service nhận event `CandidateErasureRequested`, xoá phần của mình rồi báo lại bằng
   `CandidateErasureConfirmed`; đủ cả hai thì yêu cầu mới xong và ứng viên nhận email cuối.
 
+### Đăng nhập của nhân viên (UC-00.1, UC-04.1)
+
+- Admin tạo cấu hình ở `/api/v1/sso-configurations`: Keycloak, Azure AD hoặc Google, đều qua OpenID Connect. LDAP và Active
+  Directory thì nối vào Keycloak (user federation). Khi lưu, hệ thống thử kết nối tới `issuerUri`; sai thì 400 `SSO_R4`.
+- Client secret không lưu trong database. `clientSecretRef` là tên biến môi trường của identity-service, bắt đầu bằng
+  `ATS_SSO_`, ví dụ `ATS_SSO_CLIENT_SECRET` trong `.env`.
+- Luồng: `GET /api/v1/auth/sso/options` cho danh sách nút, trình duyệt mở `/api/v1/auth/sso/{id}/authorize`, nhà cung cấp trả về
+  `<portal>/auth/sso/callback`, trang đó gọi `/api/v1/auth/sso/callback?code=&state=` (kèm cookie) để lấy token ATS.
+- Hệ thống không tự tạo tài khoản nhân viên. Admin tạo trước với đúng email công ty (`POST /api/v1/users/local`, không cần
+  mật khẩu); chưa có hoặc đã khoá thì 403.
+- Admin đầu tiên: đặt `ATS_FIRST_ADMIN_EMAIL` trong `.env`. Hệ thống chưa có Admin nào thì tạo tài khoản đó lúc khởi động; đăng
+  nhập bằng Google (`/api/v1/auth/google/authorize`) rồi cấu hình SSO.
+- Refresh token của nhân viên sống 30 phút và được gia hạn mỗi lần dùng, nên không thao tác 30 phút là hết phiên.
+- 10 lần đăng nhập sai từ cùng một IP trong 15 phút: Admin nhận email và thông báo (NFR-SEC-03).
+
 ### Tài khoản ứng viên (UC-01.7 – 01.10)
 
 - Đăng ký bằng họ tên, email, mật khẩu (≥ 8 ký tự, có chữ hoa, số, ký tự đặc biệt; BCrypt cost 12) → đăng nhập ngay

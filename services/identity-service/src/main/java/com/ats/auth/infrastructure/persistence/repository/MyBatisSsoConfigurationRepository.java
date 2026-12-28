@@ -8,6 +8,7 @@ import com.ats.auth.infrastructure.persistence.mapper.SsoConfigurationMyBatisMap
 import com.ats.auth.infrastructure.persistence.record.SsoConfigurationRecord;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -33,6 +34,16 @@ public class MyBatisSsoConfigurationRepository implements SsoConfigurationReposi
     @Override
     public Optional<SsoConfiguration> findById(Long id) {
         return mapper.findActiveById(id).map(SsoConfigurationPersistenceConverter::toAggregate);
+    }
+
+    @Override
+    public List<SsoConfiguration> findAll() {
+        return mapper.findAll().stream().map(SsoConfigurationPersistenceConverter::toAggregate).toList();
+    }
+
+    @Override
+    public List<SsoConfiguration> findAllActive() {
+        return findAll().stream().filter(SsoConfiguration::isActive).toList();
     }
 
     @Override

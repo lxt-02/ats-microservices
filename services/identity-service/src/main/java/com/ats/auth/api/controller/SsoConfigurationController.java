@@ -28,6 +28,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/v1/sso-configurations")
 @RequiresRole(Roles.ADMIN)
@@ -61,6 +63,11 @@ public class SsoConfigurationController {
             @Valid @RequestBody CreateSsoConfigurationRequest request, CurrentUser currentUser) {
         SsoConfigurationResponse response = createUseCase.execute(request.toCommand(), currentUser.actor());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(HttpStatus.CREATED.value(), response));
+    }
+
+    @GetMapping
+    public ApiResponse<List<SsoConfigurationResponse>> list() {
+        return ApiResponse.success(OK, getActiveUseCase.list());
     }
 
     @GetMapping("/{id}")

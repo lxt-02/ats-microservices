@@ -7,6 +7,8 @@ import com.ats.shared.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Service
 public class GetActiveSsoConfigurationUseCase {
 
@@ -14,6 +16,12 @@ public class GetActiveSsoConfigurationUseCase {
 
     public GetActiveSsoConfigurationUseCase(SsoConfigurationRepository ssoConfigurationRepository) {
         this.ssoConfigurationRepository = ssoConfigurationRepository;
+    }
+
+    /** Every configuration, switched off ones included. */
+    @Transactional(readOnly = true)
+    public List<SsoConfigurationResponse> list() {
+        return ssoConfigurationRepository.findAll().stream().map(SsoConfigurationResponse::from).toList();
     }
 
     @Transactional(readOnly = true)

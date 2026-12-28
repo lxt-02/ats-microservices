@@ -47,7 +47,7 @@ class LinkedInLoginTest {
 
     private LinkedInLoginUseCase useCase() {
         AuthSessionService sessions = new AuthSessionService(new InMemoryRefreshTokenRepository(),
-                new FakeAccessTokenIssuer(), 3600, Clock.systemUTC());
+                new FakeAccessTokenIssuer(), 3600, 1800, Clock.systemUTC());
         return new LinkedInLoginUseCase(linkedIn,
                 new ExternalAccountService(AuthTestFixtures.userAccounts(users), sessions, true));
     }
