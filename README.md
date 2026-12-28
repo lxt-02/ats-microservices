@@ -111,6 +111,7 @@ Phân quyền 2 lớp:
 
 | Method | Path | Ai dùng |
 |---|---|---|
+| GET | `/api/v1/audit-logs?entityType=&entityId=&action=&userId=&from=&to=&page=&size=` (from, to: ngày giờ VN, tính cả hai) | Admin |
 | GET | `/api/v1/public/jobs?keyword=&departmentId=&location=&employmentType=&sort=MOST_RECENT&page=&size=` | Công khai |
 | GET | `/api/v1/public/jobs/{id}`, `/api/v1/public/jobs/filters` | Công khai |
 | POST | `/api/v1/public/jobs/{id}/applications` (multipart: fullName, email, phone, cv, coverLetter, source, referralCode, utm*, privacyConsent bắt buộc, privacyNoticeVersion, talentPoolConsent) | Công khai |
@@ -305,6 +306,14 @@ DRAFT → PENDING_APPROVAL → APPROVED → SENT → ACCEPTED / DECLINED / EXPIR
   Thời hạn không bắt đầu trước lúc chạy migration V014, nên ứng viên cũ không bị xoá ngay đêm đầu.
 - notification-service và identity-service nhận event `CandidateErasureRequested`, xoá phần của mình rồi báo lại bằng
   `CandidateErasureConfirmed`; đủ cả hai thì yêu cầu mới xong và ứng viên nhận email cuối.
+
+### Nhật ký thay đổi (SRS entity 18, UC-04.7, NFR-SEC-05)
+
+- `AuditInterceptor` (ats-common) so dòng dữ liệu trước và sau mỗi INSERT/UPDATE/DELETE của các bảng khai trong
+  `ats.audit.entities`, nên module không phải tự ghi. Thêm bảng mới thì chỉ cần khai trong `application.yaml`.
+- core-service giữ nhật ký chung ở bảng `audit_logs`; identity và notification gửi sang bằng event `AuditRecorded`.
+- Mỗi dòng có ai làm, IP, giờ, giá trị cũ và mới. Bảng về con người (`ats.audit.personal`) chỉ hiện trạng thái, số, ngày; tên, email,
+  ghi chú hiện `(hidden)`, nên xoá ứng viên không cần sửa nhật ký. Request bị từ chối 403 cũng được ghi (`ACCESS_DENIED`).
 
 ### Đăng nhập của nhân viên (UC-00.1, UC-04.1)
 

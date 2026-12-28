@@ -10,6 +10,12 @@ server:
   port: ${SERVER_PORT:8081}
 
 ats:
+  audit:
+    entities:
+      users: USER
+      departments: DEPARTMENT
+      sso_configurations: SSO_CONFIGURATION
+    personal: [users]
   core:
     url: ${ATS_CORE_URL:http://localhost:8082}
   notification:

@@ -252,4 +252,22 @@ class ApiIntegrationTest {
     private int count(String table) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
     }
+
+    /** SRS entity 18: core-service keeps the audit log, this service sends its changes without personal data. */
+    @Test
+    void changesOfUsersAreSentToTheAuditLog() throws Exception {
+        String user = mvc.perform(asAdmin(post("/api/v1/users/external")).content("""
+                        {"fullName": "Audited Person", "email": "audited@ats.test", "role": "RECRUITER",
+                         "externalSubjectId": "audited-subject"}
+                        """)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(user, "$.data.id")).longValue();
+        String message = jdbc.queryForObject("SELECT message FROM outbox_events WHERE record_key = ?", String.class,
+                "audit-USER-" + id);
+        assertEquals("CREATE", JsonPath.read(message, "$.data.entry.action"));
+        assertEquals(List.of("RECRUITER"),
+                JsonPath.read(message, "$.data.entry.changes[?(@.field == 'role')].newValue"));
+        assertEquals(List.of("(hidden)"),
+                JsonPath.read(message, "$.data.entry.changes[?(@.field == 'email')].newValue"));
+        assertEquals(ADMIN_ID, ((Number) JsonPath.read(message, "$.data.entry.userId")).longValue());
+    }
 }
