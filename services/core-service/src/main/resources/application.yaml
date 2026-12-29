@@ -25,6 +25,15 @@ springdoc:
 server:
   port: ${SERVER_PORT:8082}
 
+resilience4j:
+  thread-pool-bulkhead:
+    instances:
+      # At most 2 CVs are parsed at a time. The rest wait here, and beyond that in the database (ResumeCvParsingScheduler).
+      cv-parsing:
+        core-thread-pool-size: 2
+        max-thread-pool-size: 2
+        queue-capacity: 200
+
 ats:
   audit:
     # This service keeps the audit log of all services

@@ -21,3 +21,10 @@ groups:
           severity: critical
         annotations:
           summary: "{{ $labels.application }} has stopped calling {{ $labels.name }}, which keeps failing"
+      - alert: CvParsingStuck
+        expr: resilience4j_bulkhead_queue_depth{name="cv-parsing"} > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} CVs have been waiting to be parsed for 15 minutes"

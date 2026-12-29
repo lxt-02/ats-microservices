@@ -12,8 +12,8 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * CVs are parsed in memory right after the upload, so a restart loses the queue. This job picks up CVs that have
- * been PENDING for a while. Parsing a CV twice is harmless: only a PENDING one is parsed.
+ * CVs are parsed in memory right after the upload, so a restart loses the queue, and a full queue refuses them. This
+ * job picks up CVs that have been PENDING for a while. Parsing a CV twice is harmless: only a PENDING one is parsed.
  */
 @Component
 public class ResumeCvParsingScheduler {
@@ -37,7 +37,7 @@ public class ResumeCvParsingScheduler {
         List<Long> waiting = cvRepository.findPendingIds(clock.now().minus(WAITING_TOO_LONG), BATCH);
         if (!waiting.isEmpty()) {
             log.info("Resuming the parsing of {} CV(s)", waiting.size());
-            waiting.forEach(parsing::parse);
+            waiting.forEach(parsing::parseInBackground);
         }
     }
 }

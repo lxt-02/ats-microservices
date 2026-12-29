@@ -198,12 +198,13 @@ class CandidateFlowIntegrationTest extends CoreApiTest {
 
         interrupt(cv);
         resumeParsing.resume();
-        assertEquals(parsed, parseStatus(cv));
+        assertEquals(parsed, awaitParsed(cv));
 
         // The file is gone: flagged for manual review instead of waiting forever
         jdbc.update("UPDATE cvs SET file_path = '2000/01/missing.pdf' WHERE id = ?", cv);
         interrupt(cv);
         resumeParsing.resume();
+        awaitEnd(cv);
         assertEquals("FAILED", parseStatus(cv));
     }
 
@@ -227,10 +228,14 @@ class CandidateFlowIntegrationTest extends CoreApiTest {
         return number(response, "candidateId");
     }
 
-    private String awaitParsed(int cv) throws InterruptedException {
+    private void awaitEnd(int cv) throws InterruptedException {
         for (int i = 0; i < 100 && "PENDING".equals(parseStatus(cv)); i++) {
             Thread.sleep(100);
         }
+    }
+
+    private String awaitParsed(int cv) throws InterruptedException {
+        awaitEnd(cv);
         String status = parseStatus(cv);
         assertTrue(List.of("PARSED", "PARTIAL").contains(status), status);
         return status;

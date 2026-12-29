@@ -212,6 +212,9 @@ CV: PDF/DOCX tối đa 5 MB (kiểm tra cả chữ ký file). File lưu ở `ATS
 Sau khi lưu, CV được parse ở nền: họ tên, email, SĐT, kỹ năng (khớp với danh mục skill), học vấn, kinh nghiệm
 (tiêu đề tiếng Anh hoặc tiếng Việt). Thiếu trường chính → `PARTIAL`; không đọc được → `FAILED`. CV còn `PENDING` quá
 5 phút (ví dụ service bị restart giữa chừng) được một job nền parse lại (`ats.cvs.resume-parsing-cron`).
+Việc parse chạy trong **bulkhead** riêng (Resilience4j `ThreadPoolBulkhead` tên `cv-parsing`): tối đa 2 CV cùng lúc, 200 CV xếp hàng,
+nên CV nặng không chiếm thread của việc nền khác và không giữ quá 2 kết nối database. Hàng đợi đầy thì upload vẫn thành công, CV
+giữ `PENDING` và được job nền ở trên đưa vào sau.
 
 Phân quyền dữ liệu (BRULE-01): recruiter/HM chỉ thấy đơn và CV thuộc job của mình, CV do mình import và CV chưa gắn với
 đơn nào, kể cả khi ứng viên còn nộp vào job của người khác. Admin thấy tất cả.
