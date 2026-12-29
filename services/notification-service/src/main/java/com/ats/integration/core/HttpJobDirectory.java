@@ -4,7 +4,7 @@ import com.ats.job.application.contract.JobDirectory;
 import com.ats.job.application.contract.JobInfo;
 import com.ats.job.application.contract.JobRequirements;
 import com.ats.job.application.contract.JobSalary;
-import com.ats.shared.web.InternalApiClient;
+import com.ats.shared.feign.Found;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
@@ -16,15 +16,15 @@ import java.util.Set;
 @Component
 class HttpJobDirectory implements JobDirectory {
 
-    private final InternalApiClient coreApi;
+    private final CoreApi core;
 
-    HttpJobDirectory(InternalApiClient coreApi) {
-        this.coreApi = coreApi;
+    HttpJobDirectory(CoreApi core) {
+        this.core = core;
     }
 
     @Override
     public Optional<JobInfo> findById(Long jobId) {
-        return coreApi.find(JobInfo.class, "/internal/jobs/{id}", jobId);
+        return Found.in(() -> core.findJob(jobId));
     }
 
     @Override

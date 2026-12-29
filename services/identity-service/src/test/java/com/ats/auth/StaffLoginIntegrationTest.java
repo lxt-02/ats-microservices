@@ -1,9 +1,9 @@
 package com.ats.auth;
 
+import com.ats.integration.core.CoreApi;
 import com.ats.auth.application.port.out.AccessTokenIssuer;
 import com.ats.auth.support.FakeIdentityProvider;
 import com.ats.shared.security.SecureTokens;
-import com.ats.shared.web.InternalApiClient;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
@@ -51,7 +51,7 @@ class StaffLoginIntegrationTest {
     private JdbcTemplate jdbc;
 
     @MockitoBean
-    private InternalApiClient coreApi;
+    private CoreApi coreApi;
 
     private FakeIdentityProvider provider;
     private long configuration;

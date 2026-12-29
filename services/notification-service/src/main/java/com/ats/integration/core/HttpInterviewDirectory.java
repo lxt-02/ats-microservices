@@ -3,7 +3,7 @@ package com.ats.integration.core;
 import com.ats.interview.application.contract.InterviewDirectory;
 import com.ats.interview.application.contract.InterviewInfo;
 import com.ats.interview.application.contract.TemplateFile;
-import com.ats.shared.web.InternalApiClient;
+import com.ats.shared.feign.Found;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -13,15 +13,15 @@ import java.util.Optional;
 @Component
 class HttpInterviewDirectory implements InterviewDirectory {
 
-    private final InternalApiClient coreApi;
+    private final CoreApi core;
 
-    HttpInterviewDirectory(InternalApiClient coreApi) {
-        this.coreApi = coreApi;
+    HttpInterviewDirectory(CoreApi core) {
+        this.core = core;
     }
 
     @Override
     public Optional<InterviewInfo> findById(Long interviewId) {
-        return coreApi.find(InterviewInfo.class, "/internal/interviews/{id}", interviewId);
+        return Found.in(() -> core.findInterview(interviewId));
     }
 
     @Override
@@ -31,6 +31,6 @@ class HttpInterviewDirectory implements InterviewDirectory {
 
     @Override
     public Optional<TemplateFile> loadTemplate(Long templateId) {
-        return coreApi.find(TemplateFile.class, "/internal/interview-templates/{id}/file", templateId);
+        return Found.in(() -> core.findInterviewTemplate(templateId));
     }
 }

@@ -78,9 +78,12 @@ Mailpit. Chạy service từ IDE thì mặc định không gửi email (chỉ gh
 
 ## Giao tiếp giữa các service
 
-- **API nội bộ**: interface trong `ats-contracts` được service sở hữu mở ở `/internal/**` (header `X-Internal-Token`), service
-  khác gọi qua class `Http...` trong package `com.ats.integration`. Lỗi 404, 403, 409 thành lại exception tương ứng.
-  Gateway không cho gọi `/internal/**` từ ngoài.
+- **API nội bộ**: interface trong `ats-contracts` được service sở hữu mở ở `/internal/**`, service khác gọi qua OpenFeign
+  (`IdentityApi`, `CoreApi`, `NotificationApi`, là các `@FeignClient`). Lỗi 404, 403, 409 thành lại exception tương ứng. Gateway
+  không cho gọi `/internal/**` từ ngoài.
+- **Header tự truyền** (`com.ats.shared.feign`, các `RequestInterceptor`): `X-Internal-Token` (service nào được gọi),
+  `X-Correlation-Id` (log cùng một id qua mọi service) và `Authorization` của người dùng, để nhật ký thay đổi ở service nhận ghi
+  đúng người thao tác. Token này không cho thêm quyền; việc chạy nền và event thì không có người dùng nên không gửi.
 - **Sự kiện** (SRS 5.3.2, BRULE-30): event có `implements IntegrationEvent` được lưu vào `outbox_events` trong cùng transaction
   với thay đổi mà nó báo, rồi `EventRelay` gửi sang topic `ats.events` theo thứ tự. Service nhận ghi `processed_events` cùng
   transaction với việc nó làm, nên nhận lại cũng không làm hai lần. Lỗi 3 lần (sau 5 và 30 giây) thì sang

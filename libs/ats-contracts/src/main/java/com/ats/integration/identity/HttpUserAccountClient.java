@@ -1,6 +1,6 @@
 package com.ats.integration.identity;
 
-import com.ats.shared.web.InternalApiClient;
+import com.ats.shared.feign.Found;
 import com.ats.user.application.contract.UserAccountContract;
 import com.ats.user.application.response.UserResponse;
 
@@ -13,9 +13,9 @@ import java.util.Optional;
  */
 class HttpUserAccountClient implements UserAccountContract {
 
-    private final InternalApiClient identity;
+    private final IdentityApi identity;
 
-    HttpUserAccountClient(InternalApiClient identity) {
+    HttpUserAccountClient(IdentityApi identity) {
         this.identity = identity;
     }
 
@@ -24,12 +24,12 @@ class HttpUserAccountClient implements UserAccountContract {
         if (userId == null) {
             return Optional.empty();
         }
-        return identity.find(UserResponse.class, "/internal/users/{id}", userId);
+        return Found.in(() -> identity.findUser(userId));
     }
 
     @Override
     public List<UserResponse> findActiveByRole(String role) {
-        return List.of(identity.get(UserResponse[].class, "/internal/users?role={role}", role));
+        return identity.findActiveUsers(role);
     }
 
     @Override

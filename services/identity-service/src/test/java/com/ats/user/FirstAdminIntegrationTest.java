@@ -1,6 +1,6 @@
 package com.ats.user;
 
-import com.ats.shared.web.InternalApiClient;
+import com.ats.integration.core.CoreApi;
 import com.ats.user.application.contract.UserAccountContract;
 import com.ats.user.application.response.UserResponse;
 import com.ats.user.application.service.FirstAdmin;
@@ -26,7 +26,7 @@ class FirstAdminIntegrationTest {
     private FirstAdmin firstAdmin;
 
     @MockitoBean
-    private InternalApiClient coreApi;
+    private CoreApi coreApi;
 
     @Test
     void anEmptySystemGetsOneAdminFromTheSettings() {

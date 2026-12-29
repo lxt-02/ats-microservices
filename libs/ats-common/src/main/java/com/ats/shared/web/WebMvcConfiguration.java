@@ -2,6 +2,7 @@ package com.ats.shared.web;
 
 import com.ats.shared.security.access.PermissionInterceptor;
 import com.ats.shared.security.jwt.AuthSecurityProperties;
+import com.ats.shared.security.jwt.JwtVerifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
@@ -15,9 +16,11 @@ public class WebMvcConfiguration implements WebMvcConfigurer {
 
     private final AuthSecurityProperties securityProperties;
     private final String internalToken;
+    private final JwtVerifier jwtVerifier;
 
     public WebMvcConfiguration(AuthSecurityProperties securityProperties,
-                               @Value("${ats.internal.token:}") String internalToken) {
+                               @Value("${ats.internal.token:}") String internalToken, JwtVerifier jwtVerifier) {
+        this.jwtVerifier = jwtVerifier;
         this.securityProperties = securityProperties;
         this.internalToken = internalToken;
     }
@@ -30,6 +33,6 @@ public class WebMvcConfiguration implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new PermissionInterceptor(securityProperties));
-        registry.addInterceptor(new InternalApiInterceptor(internalToken)).addPathPatterns("/internal/**");
+        registry.addInterceptor(new InternalApiInterceptor(internalToken, jwtVerifier)).addPathPatterns("/internal/**");
     }
 }

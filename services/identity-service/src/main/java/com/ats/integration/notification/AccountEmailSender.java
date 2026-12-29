@@ -3,7 +3,6 @@ package com.ats.integration.notification;
 import com.ats.auth.application.contract.AccountEmail;
 import com.ats.auth.application.event.EmailVerificationRequestedEvent;
 import com.ats.auth.application.event.PasswordResetRequestedEvent;
-import com.ats.shared.web.InternalApiClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
@@ -20,9 +19,9 @@ public class AccountEmailSender {
 
     private static final Logger log = LoggerFactory.getLogger(AccountEmailSender.class);
 
-    private final InternalApiClient notificationApi;
+    private final NotificationApi notificationApi;
 
-    public AccountEmailSender(InternalApiClient notificationApi) {
+    public AccountEmailSender(NotificationApi notificationApi) {
         this.notificationApi = notificationApi;
     }
 
@@ -42,7 +41,7 @@ public class AccountEmailSender {
 
     private void send(AccountEmail email) {
         try {
-            notificationApi.post(email, Void.class, "/internal/account-emails");
+            notificationApi.sendAccountEmail(email);
         } catch (RuntimeException ex) {
             log.error("Could not ask for the {} email", email.type(), ex);
         }

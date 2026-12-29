@@ -1,5 +1,6 @@
 package com.ats;
 
+import com.ats.integration.core.CoreApi;
 import com.ats.auth.application.port.out.AccessTokenIssuer;
 import com.ats.auth.application.response.AuthTokenResponse;
 import com.ats.auth.application.service.AuthSessionService;
@@ -8,7 +9,6 @@ import com.ats.privacy.application.contract.ErasureOrder;
 import com.ats.privacy.application.event.CandidateErasureRequestedEvent;
 import com.ats.shared.messaging.EventConsumer;
 import com.ats.shared.messaging.EventMessage;
-import com.ats.shared.web.InternalApiClient;
 import com.ats.user.application.contract.UserAccountContract;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,7 +69,7 @@ class ApiIntegrationTest {
     private ObjectMapper json;
 
     @MockitoBean
-    private InternalApiClient coreApi;
+    private CoreApi coreApi;
 
     @BeforeEach
     void setUp() {
@@ -244,8 +244,7 @@ class ApiIntegrationTest {
         jdbc.update("INSERT INTO users (full_name, email, role, auth_provider, status) VALUES"
                 + " ('An', 'forget.me@example.com', 'CANDIDATE', 'LOCAL', 'ACTIVE')");
         for (String email : List.of("forget.me@example.com", "staff.erasure@example.com")) {
-            when(coreApi.find(any(), any(), any())).thenReturn(Optional.of(new ErasureOrder(20L, email, List.of(2L),
-                    List.of(5L))));
+            when(coreApi.findErasureOrder(20L)).thenReturn(new ErasureOrder(20L, email, List.of(2L), List.of(5L)));
             EventMessage event = new EventMessage(UUID.randomUUID().toString(), "CandidateErasureRequested", 1,
                     Instant.now(), "test", "privacy-request-20",
                     json.valueToTree(new CandidateErasureRequestedEvent(20L, List.of("IDENTITY"))));
