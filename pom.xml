@@ -32,6 +32,7 @@
         <mybatis-spring-boot.version>4.1.0</mybatis-spring-boot.version>
         <!-- 2025.1 is the release train for Spring Boot 4.0 and 4.1 -->
         <spring-cloud.version>2025.1.6</spring-cloud.version>
+        <resilience4j.version>2.4.0</resilience4j.version>
         <springdoc.version>3.1.1</springdoc.version>
         <pdfbox.version>3.0.5</pdfbox.version>
         <poi.version>5.5.1</poi.version>
@@ -60,6 +61,11 @@
                 <groupId>org.mybatis.spring.boot</groupId>
                 <artifactId>mybatis-spring-boot-starter</artifactId>
                 <version>${mybatis-spring-boot.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.resilience4j</groupId>
+                <artifactId>resilience4j-spring-boot4</artifactId>
+                <version>${resilience4j.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.springdoc</groupId>

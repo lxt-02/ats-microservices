@@ -5,6 +5,7 @@ import com.ats.shared.web.InternalApiInterceptor;
 import feign.Client;
 import feign.RequestInterceptor;
 import feign.codec.ErrorDecoder;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -39,7 +40,7 @@ public class FeignConfiguration {
     }
 
     @Bean
-    Client internalHttpClient() {
-        return new InternalHttpClient(new Client.Default(null, null));
+    Client internalHttpClient(CircuitBreakerRegistry breakers) {
+        return new InternalHttpClient(new Client.Default(null, null), breakers);
     }
 }

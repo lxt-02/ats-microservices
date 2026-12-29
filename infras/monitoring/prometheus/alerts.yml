@@ -1,6 +1,6 @@
 # Shown in Grafana under Alerting > Alert rules (NFR-QA-11).
 groups:
-  - name: events
+  - name: services
     rules:
       - alert: EventsNotDelivered
         expr: ats_outbox_oldest_age_seconds > 300
@@ -14,3 +14,10 @@ groups:
           severity: warning
         annotations:
           summary: "{{ $value }} events failed all their attempts (Admin > Failed events)"
+      - alert: CircuitBreakerOpen
+        expr: max by (application, name) (resilience4j_circuitbreaker_state{state="open"}) == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.application }} has stopped calling {{ $labels.name }}, which keeps failing"

@@ -42,6 +42,23 @@ spring:
     listener:
       ack-mode: record
 
+# One breaker per called service (InternalHttpClient): identity-service, core-service, notification-service.
+# State and failure rate are in /actuator/prometheus (resilience4j_circuitbreaker_*).
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        # A slow service holds the threads of its callers just like a broken one
+        slow-call-duration-threshold: 5s
+        slow-call-rate-threshold: 80
+        # Open: refuse for 10 seconds, then let 3 calls through to see whether it is back
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+
 ats:
   files:
     # NFR-SEC-07: uploaded files are encrypted with it. Without the same key they cannot be read any more: keep a copy.

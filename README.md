@@ -84,6 +84,10 @@ Mailpit. Chạy service từ IDE thì mặc định không gửi email (chỉ gh
 - **Header tự truyền** (`com.ats.shared.feign`, các `RequestInterceptor`): `X-Internal-Token` (service nào được gọi),
   `X-Correlation-Id` (log cùng một id qua mọi service) và `Authorization` của người dùng, để nhật ký thay đổi ở service nhận ghi
   đúng người thao tác. Token này không cho thêm quyền; việc chạy nền và event thì không có người dùng nên không gửi.
+- **Circuit breaker** (Resilience4j, `InternalHttpClient`): mỗi service được gọi có một breaker. Từ 10 lần gọi trở lên mà quá nửa
+  lỗi (không trả lời hoặc 5xx), hoặc 80% chậm hơn 5 giây, thì breaker mở: 10 giây tiếp theo trả 503 ngay, không chờ timeout,
+  rồi cho 3 lần gọi thử. Lỗi 404, 403, 409 không tính. Trong lúc identity-service hỏng, danh sách và báo cáo dùng tên phòng ban
+  biết gần nhất. Ngưỡng nằm ở `resilience4j.circuitbreaker` trong `ats-common.yaml`; Prometheus báo khi breaker mở quá 1 phút.
 - **Sự kiện** (SRS 5.3.2, BRULE-30): event có `implements IntegrationEvent` được lưu vào `outbox_events` trong cùng transaction
   với thay đổi mà nó báo, rồi `EventRelay` gửi sang topic `ats.events` theo thứ tự. Service nhận ghi `processed_events` cùng
   transaction với việc nó làm, nên nhận lại cũng không làm hai lần. Lỗi 3 lần (sau 5 và 30 giây) thì sang
