@@ -54,6 +54,8 @@ public abstract class CoreApiTest {
     private static final String INTERNAL_TOKEN = "test-internal-token";
     private static final AtomicInteger SEQUENCE = new AtomicInteger();
     private static final Map<Long, String> ROLES = new ConcurrentHashMap<>();
+    /** Correlation id and access token of the calls to identity-service. */
+    protected static final Map<String, String> IDENTITY_CALLS = new ConcurrentHashMap<>();
     private static final HttpServer IDENTITY = startIdentityStub();
 
     /** Without Redis: the grants are read from the stub on every request. */
@@ -108,6 +110,8 @@ public abstract class CoreApiTest {
             HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
             server.createContext("/internal/", exchange -> {
                 String path = exchange.getRequestURI().getPath();
+                IDENTITY_CALLS.put(exchange.getRequestHeaders().getFirst("X-Correlation-Id"),
+                        String.valueOf(exchange.getRequestHeaders().getFirst("Authorization")));
                 String body = null;
                 if (path.equals("/internal/departments/names")) {
                     body = "{\"1\":\"Engineering\"}";

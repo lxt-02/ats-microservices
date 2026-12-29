@@ -41,9 +41,6 @@ x-common-env: &common-env
   ATS_KAFKA_SERVERS: kafka:19092
   ATS_REDIS_HOST: redis
   ATS_REDIS_PASSWORD: ${ATS_REDIS_PASSWORD:-dev-only-redis-password}
-  ATS_IDENTITY_URL: http://identity-service:8080
-  ATS_CORE_URL: http://core-service:8080
-  ATS_NOTIFICATION_URL: http://notification-service:8080
   ATS_API_DOCS_ENABLED: ${ATS_API_DOCS_ENABLED:-true}
   # "ecs" writes every log line as JSON for a log collector (NFR-QA-04)
   LOGGING_STRUCTURED_FORMAT_CONSOLE: ${ATS_LOG_FORMAT:-}
@@ -62,6 +59,9 @@ services:
     environment:
       <<: *common-env
       ATS_DATASOURCE_URL: jdbc:postgresql://db:5432/ats_identity
+      # Only the services it calls: with a URL of its own it would create clients of itself and not start
+      ATS_CORE_URL: http://core-service:8080
+      ATS_NOTIFICATION_URL: http://notification-service:8080
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8080/api/v1/auth/google/callback}
@@ -88,6 +88,7 @@ services:
     environment:
       <<: *common-env
       ATS_DATASOURCE_URL: jdbc:postgresql://db:5432/ats_core
+      ATS_IDENTITY_URL: http://identity-service:8080
       ATS_CV_DIRECTORY: /app/data/cvs
       ATS_INTERVIEW_DIRECTORY: /app/data/interviews
       ATS_FILE_KEY: ${ATS_FILE_KEY:-dev-only-change-this-ats-file-key-32-chars-min}
@@ -107,6 +108,8 @@ services:
     environment:
       <<: *common-env
       ATS_DATASOURCE_URL: jdbc:postgresql://db:5432/ats_notification
+      ATS_IDENTITY_URL: http://identity-service:8080
+      ATS_CORE_URL: http://core-service:8080
       ATS_MAIL_ENABLED: "true"
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-mailpit}
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
