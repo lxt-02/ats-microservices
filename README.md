@@ -8,7 +8,8 @@ service riêng bằng cách thay bean cài đặt interface đó bằng HTTP cli
 Các service nói chuyện với nhau qua API nội bộ (`/internal/**`) và sự kiện trên Kafka, xem
 [Giao tiếp giữa các service](#giao-tiếp-giữa-các-service).
 
-Stack: Java 21, Spring Boot 4.1, MyBatis, Flyway, PostgreSQL, Kafka, Redis, Spring Security, Nginx (gateway).
+Stack: Java 21, Spring Boot 4.1, MyBatis, Flyway, PostgreSQL, Kafka, Redis, Spring Security, Spring Cloud Gateway,
+OpenFeign, Resilience4j.
 
 ## Cấu trúc
 
@@ -25,6 +26,7 @@ applicant-tracking-system/
 │                              #   OfferApprovalRequested/ApprovalCompleted/Sent/Closed,
 │                              #   PasswordResetRequested, EmailVerificationRequested (chỉ trong identity)
 ├── services/
+│   ├── api-gateway/           # :8080  Spring Cloud Gateway: định tuyến, rate limit, HTTPS; không có nghiệp vụ
 │   ├── identity-service/      # :8081  auth + user + organization   DB ats_identity
 │   ├── core-service/          # :8082  modular monolith, DB ats_core, gồm các module:
 │   │                          #   job (job, skill, Career Site) · candidate (candidate, CV, pipeline)
@@ -33,7 +35,7 @@ applicant-tracking-system/
 │   │                          #   privacy (dữ liệu cá nhân) · matching (điểm phù hợp) · reporting (báo cáo)
 │   └── notification-service/  # :8083  email, mẫu email, email log   DB ats_notification
 ├── tests/system-tests/        # test luồng xuyên 3 service, chạy trên docker compose
-└── infras/                    # gateway (nginx), postgres (tạo 3 database), prometheus, grafana
+└── infras/                    # postgres (tạo 3 database), prometheus, grafana
 ```
 
 Mỗi service vẫn chia 4 tầng `api → application → domain ← infrastructure`, package giữ nguyên như monolith
@@ -64,6 +66,9 @@ docker compose --profile monitoring up -d --build
 # chạy 1 service từ IDE / Maven (cần PostgreSQL ở localhost:5432, Kafka ở localhost:9092 và Redis ở localhost:6379)
 docker compose up -d db kafka redis mailpit
 mvn -pl services/identity-service spring-boot:run -Dspring-boot.run.profiles=local
+
+# gateway từ IDE: trỏ sẵn tới :8081, :8082, :8083
+mvn -pl services/api-gateway spring-boot:run
 ```
 
 | Địa chỉ | Là gì |
@@ -100,8 +105,20 @@ Mailpit. Chạy service từ IDE thì mặc định không gửi email (chỉ gh
   `EventHandler` ở service nhận (ở notification: một dòng `on(...)` trong `NotificationPlanner`).
 - **Truy vết** (NFR-QA-11): gateway đặt `X-Correlation-Id`, id này nằm trong log của mọi service xử lý request và event của nó.
   Grafana có số event chưa gửi, tuổi event cũ nhất, event lỗi; Prometheus báo khi event cũ nhất quá 5 phút.
-- **Gateway** là Nginx (`infras/gateway/nginx.conf`) chứ không phải service Java thứ tư (NFR-QA-12). Các link một lần bị giới hạn 10
-  lần mỗi phút mỗi IP (429) và không bao giờ hiện trong log (NFR-SEC-09).
+- **Gateway** (`services/api-gateway`, Spring Cloud Gateway) là cửa duy nhất, không có nghiệp vụ và database. Route nằm trong
+  `application.yaml` của nó; `/internal/**` và `/actuator/**` không có route nên bên ngoài nhận 404. Gateway ghi địa chỉ thật của
+  người gọi vào `X-Forwarded-For`, bỏ giá trị người gọi tự gửi.
+- **Rate limit** (`RequestRateLimiter`, Token Bucket trên Redis, chỉ ở các route dễ bị lạm dụng):
+
+  | Gọi gì | Giới hạn | Tính theo |
+  |---|---|---|
+  | Nộp đơn `POST /api/v1/public/jobs/{id}/applications` | 5 lần liền, sau đó 12 giây một lần (`ATS_APPLICATIONS_PER_MINUTE`) | user đã đăng nhập, không thì IP |
+  | Nộp đơn kèm `X-API-Key` của đối tác (`ATS_PARTNER_API_KEYS`) | 60 mỗi phút (`ATS_PARTNER_APPLICATIONS_PER_MINUTE`) | đối tác |
+  | Các link một lần trong email (NFR-SEC-09) | 10 mỗi phút, link không bao giờ hiện trong log | IP |
+
+  `KeyResolver` nằm ở `RateLimitKeys`: token hoặc API key giả bị bỏ qua và tính theo IP. Quá giới hạn thì nhận 429 với header
+  `Retry-After`, `X-RateLimit-*` và body `{"result":"NG","code":429,"message":"...","data":{"retryAfterSeconds":9}}`. Redis hỏng
+  thì request vẫn đi qua, chỉ mất giới hạn. Có proxy riêng đứng trước gateway thì đặt `ATS_TRUSTED_PROXIES` bằng số proxy.
 
 - **Tài liệu API** (OpenAPI) tự sinh từ controller: `http://localhost:8080/swagger-ui/index.html`, chọn service ở góc trên, bấm
   Authorize rồi dán `accessToken`. Đặt `ATS_API_DOCS_ENABLED=false` khi chạy công khai.

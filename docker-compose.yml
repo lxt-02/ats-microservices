@@ -122,22 +122,41 @@ services:
       ATS_CAREER_SITE_URL: ${ATS_CAREER_SITE_URL:-http://localhost:3000}
       ATS_PORTAL_URL: ${ATS_PORTAL_URL:-http://localhost:3000}
 
+  # Spring Cloud Gateway: routes and limits are in services/api-gateway/src/main/resources/application.yaml
   gateway:
-    image: nginx:1.30-alpine
+    build:
+      context: .
+      args:
+        SERVICE: api-gateway
+    image: ats-api-gateway:local
     container_name: ats-gateway
     restart: unless-stopped
-    mem_limit: 64m
+    mem_limit: 384m
     ports:
       - "8080:8080"
-    volumes:
-      - ./infras/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./infras/gateway/routes.conf:/etc/nginx/ats/routes.conf:ro
-      - ./infras/gateway/http.conf:/etc/nginx/ats/server.conf:ro
+    environment:
+      JAVA_OPTS: -XX:MaxRAMPercentage=40 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k
+      ATS_JWT_SECRET: ${ATS_JWT_SECRET:-dev-only-change-this-ats-jwt-secret-32-chars-minimum}
+      ATS_JWT_ISSUER: ${ATS_JWT_ISSUER:-ats-auth-service}
+      ATS_REDIS_HOST: redis
+      ATS_REDIS_PASSWORD: ${ATS_REDIS_PASSWORD:-dev-only-redis-password}
+      ATS_IDENTITY_URL: http://identity-service:8080
+      ATS_CORE_URL: http://core-service:8080
+      ATS_NOTIFICATION_URL: http://notification-service:8080
+      ATS_APPLICATIONS_PER_MINUTE: ${ATS_APPLICATIONS_PER_MINUTE:-5}
+      ATS_PARTNER_APPLICATIONS_PER_MINUTE: ${ATS_PARTNER_APPLICATIONS_PER_MINUTE:-60}
+      ATS_PARTNER_API_KEYS: ${ATS_PARTNER_API_KEYS:-}
+      ATS_TRUSTED_PROXIES: ${ATS_TRUSTED_PROXIES:-0}
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ${ATS_LOG_FORMAT:-}
+    depends_on:
+      redis:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8090/actuator/health/readiness"]
       interval: 10s
       timeout: 3s
-      retries: 6
+      start_period: 60s
+      retries: 12
 
   # Events between the services (SRS 5.3.2). From the host: localhost:9092.
   kafka:

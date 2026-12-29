@@ -1,0 +1,132 @@
+# The one address of the system (:8080): sends each API path to its service, and limits how often a caller may do what
+# spammers do. The first route that matches is taken.
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  server:
+    # Health and metrics are not on the public port
+    port: ${ATS_GATEWAY_MANAGEMENT_PORT:8090}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    redis:
+      # Without Redis the gateway goes on, only without limits
+      enabled: false
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+ats:
+  gateway:
+    trusted-proxies: ${ATS_TRUSTED_PROXIES:0}
+    partner-api-keys: ${ATS_PARTNER_API_KEYS:}
+    jwt-secret: ${ATS_JWT_SECRET:dev-only-change-this-ats-jwt-secret-32-chars-minimum}
+    jwt-issuer: ${ATS_JWT_ISSUER:ats-auth-service}
+
+spring:
+  application:
+    name: api-gateway
+  data:
+    redis:
+      host: ${ATS_REDIS_HOST:localhost}
+      port: ${ATS_REDIS_PORT:6379}
+      password: ${ATS_REDIS_PASSWORD:dev-only-redis-password}
+      connect-timeout: 1s
+      timeout: 500ms
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 5000
+            response-timeout: 60s
+            pool:
+              # Shorter than the keep-alive of the services, so that no request goes into a connection they are closing
+              max-idle-time: 30s
+          filter:
+            request-rate-limiter:
+              # GatewayErrors writes the answer 429
+              throw-on-limit: true
+          routes:
+            # Token bucket: one token comes back per second and the bucket holds a minute's worth. A request that costs
+            # 60 / 5 = 12 tokens can be sent 5 times at once and then every 12 seconds.
+            - id: partner-applications
+              uri: ${ATS_CORE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/public/jobs/{jobId}/applications
+                - Method=POST
+                - Partner=
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@callerKey}"
+                    redis-rate-limiter.replenishRate: 1
+                    redis-rate-limiter.burstCapacity: 60
+                    redis-rate-limiter.requestedTokens: "#{60 / ${ATS_PARTNER_APPLICATIONS_PER_MINUTE:60}}"
+                # After the limiter, which reads it
+                - RemoveRequestHeader=X-API-Key
+              metadata:
+                limit-message: Too many applications with this API key. Please slow down.
+
+            - id: applications
+              uri: ${ATS_CORE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/public/jobs/{jobId}/applications
+                - Method=POST
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@callerKey}"
+                    redis-rate-limiter.replenishRate: 1
+                    redis-rate-limiter.burstCapacity: 60
+                    redis-rate-limiter.requestedTokens: "#{60 / ${ATS_APPLICATIONS_PER_MINUTE:5}}"
+              metadata:
+                limit-message: You have sent several applications in a short time. Please wait a moment and try again.
+
+            # NFR-SEC-09: 10 attempts per minute per address at one-time links
+            - id: identity-one-time-links
+              uri: ${ATS_IDENTITY_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/auth/password/reset,/api/v1/auth/email/verify
+              filters: &one-time-links
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@addressKey}"
+                    redis-rate-limiter.replenishRate: 1
+                    redis-rate-limiter.burstCapacity: 60
+                    redis-rate-limiter.requestedTokens: 6
+              metadata: &too-many-attempts
+                limit-message: Too many attempts. Please try again in a minute.
+            - id: notification-one-time-links
+              uri: ${ATS_NOTIFICATION_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/public/hm-actions/**
+              filters: *one-time-links
+              metadata: *too-many-attempts
+            - id: core-one-time-links
+              uri: ${ATS_CORE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/public/offers/**,/api/v1/public/offer-approvals/**,/api/v1/public/interview-bookings/**,/api/v1/public/personal-data/**,/api/v1/public/job-alerts/**
+              filters: *one-time-links
+              metadata: *too-many-attempts
+
+            - id: identity-service
+              uri: ${ATS_IDENTITY_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/auth/**,/api/v1/users/**,/api/v1/departments/**,/api/v1/sso-configurations/**,/api-docs/identity-service/**
+            - id: notification-service
+              uri: ${ATS_NOTIFICATION_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/notifications/**,/api/v1/email-templates/**,/api/v1/email-logs/**,/api-docs/notification-service/**
+            # Everything else under /api. /internal/** and /actuator/** have no route: they are for the services themselves
+            - id: core-service
+              uri: ${ATS_CORE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/**,/api-docs/**,/swagger-ui/**

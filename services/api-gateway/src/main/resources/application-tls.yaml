@@ -1,0 +1,35 @@
+# For a public server (NFR-SEC-06), switched on by docker-compose.tls.yml: TLS 1.2 or later, HTTP is redirected, browsers
+# remember it for a year.
+ats:
+  gateway:
+    redirect-port: ${ATS_GATEWAY_REDIRECT_PORT:8080}
+
+# The management port stays inside the network of the containers; the health check and Prometheus use plain HTTP
+management:
+  server:
+    ssl:
+      enabled: false
+
+server:
+  port: ${SERVER_PORT:8443}
+  http2:
+    enabled: true
+  ssl:
+    bundle: gateway
+
+spring:
+  ssl:
+    bundle:
+      pem:
+        gateway:
+          options:
+            enabled-protocols: TLSv1.2,TLSv1.3
+          keystore:
+            certificate: file:${ATS_TLS_CERTIFICATE:/certs/tls.crt}
+            private-key: file:${ATS_TLS_KEY:/certs/tls.key}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          default-filters:
+            - SetResponseHeader=Strict-Transport-Security, max-age=31536000; includeSubDomains

@@ -1,11 +1,13 @@
 # HTTPS on a public server (NFR-SEC-06):
-#   1. Put the certificate in infras/gateway/certs/tls.crt (with its chain) and the key in infras/gateway/certs/tls.key.
+#   1. Put the certificate in infras/gateway/certs/tls.crt (with its chain) and the key in infras/gateway/certs/tls.key
+#      (PKCS#8 or PKCS#1 PEM). The container's user must be able to read both.
 #   2. docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build
 services:
   gateway:
-    ports:
-      - "80:80"
-      - "443:443"
+    ports: !override
+      - "80:8080"
+      - "443:8443"
+    environment:
+      SPRING_PROFILES_ACTIVE: tls
     volumes:
-      - ./infras/gateway/https.conf:/etc/nginx/ats/server.conf:ro
-      - ./infras/gateway/certs:/etc/nginx/certs:ro
+      - ./infras/gateway/certs:/certs:ro

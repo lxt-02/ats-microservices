@@ -6,6 +6,7 @@ WORKDIR /workspace
 COPY pom.xml .
 COPY libs/ats-common/pom.xml libs/ats-common/pom.xml
 COPY libs/ats-contracts/pom.xml libs/ats-contracts/pom.xml
+COPY services/api-gateway/pom.xml services/api-gateway/pom.xml
 COPY services/identity-service/pom.xml services/identity-service/pom.xml
 COPY services/core-service/pom.xml services/core-service/pom.xml
 COPY services/notification-service/pom.xml services/notification-service/pom.xml

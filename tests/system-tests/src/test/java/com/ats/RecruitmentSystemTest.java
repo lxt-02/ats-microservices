@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
 import java.io.InputStream;
+import java.net.http.HttpResponse;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -151,6 +152,20 @@ class RecruitmentSystemTest {
         assertEquals(401, send("GET", "/api/v1/users", null, null).statusCode());
         assertEquals(200, send("GET", "/api/v1/failed-events", admin, null).statusCode());
         assertEquals(200, send("GET", "/api/v1/email-templates", admin, null).statusCode());
+    }
+
+    /** The bucket in Redis belongs to the signed-in user, so the other tests are not affected. */
+    @Test
+    void sendingApplicationsLikeASpammerIsStopped() throws Exception {
+        HttpResponse<String> response = null;
+        for (int attempt = 0; attempt < 10 && (response == null || response.statusCode() != 429); attempt++) {
+            response = send("POST", "/api/v1/public/jobs/999999/applications", recruiter, "{}");
+        }
+
+        assertEquals(429, response.statusCode());
+        assertTrue(Integer.parseInt(response.headers().firstValue("Retry-After").orElseThrow()) <= 12);
+        assertTrue(response.body().contains("\"result\":\"NG\""), response.body());
+        assertEquals(200, send("GET", "/api/v1/jobs", recruiter, null).statusCode());
     }
 
     // ---------------------------------------------------------------- helpers
